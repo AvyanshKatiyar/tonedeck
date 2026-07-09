@@ -75,9 +75,10 @@ tuning risks.
   overloaded band, so if the band boosts alone are enormous, no amount of
   preamp trim rescues the preset [@safety-ts].
 
-A unit test pins this boundary precisely: two bands each boosted +6 dB at the
-same frequency still resolve to `warn` (rescuable by preamp trim), while four
-identically stacked +6 dB bands cross into `reject` even at minimum preamp
+A test suite pins this boundary with stacked same-frequency bands at
+increasing counts, confirming exactly where `warn` turns into `reject`; the
+exact thresholds and worked numbers are in
+[the safety and headroom rules reference](../reference/safety-and-headroom-rules)
 [@safety-test]. `autoTrim` is the mechanical counterpart — it calls
 `headroomVerdict` and, if the verdict isn't already `ok`, applies the
 suggested preamp reduction and reports how much it trimmed; on an already-ok
@@ -88,9 +89,8 @@ preset it is a no-op [@safety-ts].
 Every one of the 16 built-in Kanye West album presets is tested against the
 FT1 Pro profile and asserted to resolve to `ok` or `warn`, never `reject`
 [@builtins-test]. That test exists precisely because these presets are tuned
-loud on purpose — an 808s-style preset peaks around 5.0 dB against a 3 dB
-clip headroom, which is a `warn`, not a failure, and `autoTrim` brings it back
-to `ok` by trimming the preamp by the suggested amount [@safety-test]. If
+loud on purpose, close enough to the clip headroom that `autoTrim` regularly
+has real work to do bringing a `warn` back to `ok` [@safety-test]. If
 `headroomVerdict`'s hard ceiling were tighter, the house style itself would
 start failing its own smoke tests. Schema-level nonsense (values outside the
 sanity bounds in `PresetSchema`, like a Q under 0.3) is rejected earlier, at
@@ -102,5 +102,6 @@ The [preset store](../architecture/daemon/preset-store) is what actually calls
 these functions when a preset is written or previewed, and the
 [tune-an-album guide](../guides/tune-an-album-with-the-skill) is where a user
 sees these warnings in practice. The exact numeric contract — the limits
-tuple shapes, the 6 dB ceiling, the trim formula — is written out in
+tuple shapes, the 6 dB ceiling, the trim formula, and the worked test-suite
+examples — is written out in
 [the safety and headroom rules reference](../reference/safety-and-headroom-rules).

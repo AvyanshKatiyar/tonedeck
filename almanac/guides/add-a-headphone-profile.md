@@ -46,27 +46,14 @@ A profile is validated against the `ProfileSchema` in
 `packages/shared/src/preset.ts`, which requires: `id`, `name`,
 `playbackDeviceName`, `captureDeviceName` (defaults to `'BlackHole 2ch'`),
 `bandTemplate` (an array of `Band` objects), `limits`, and `houseNotes`
-[@preset-ts]. In the shipped FT1 Pro profile these look like:
-
-```json
-{
-  "id": "ft1pro",
-  "name": "FiiO FT1 Pro",
-  "playbackDeviceName": "External Headphones",
-  "captureDeviceName": "BlackHole 2ch",
-  "bandTemplate": [ ... ],
-  "limits": { "bandGainDb": [-8, 6], "preampDb": [-6, 4], "q": [0.3, 5], "freqHz": [20, 20000], "clipHeadroomDb": 3 },
-  "houseNotes": "..."
-}
-```
-
-[@ft1pro-json]
+[@preset-ts]. [Profile Schema](../reference/profile-schema) lists every
+field's exact type and bound with the full shipped `ft1pro.json` as a worked
+example; this section only covers the judgment calls a copy-and-adjust pass
+has to make correctly:
 
 - **`id`** — the string every preset's own `profile` field must match. Pick
   something short and kebab-cased, since this becomes the join key between
   presets and this file.
-- **`name`** — a human-readable label for display; it doesn't have to match
-  `id`.
 - **`playbackDeviceName`** — the exact CoreAudio output device name macOS
   reports for these headphones (what `SwitchAudioSource -a -t output` lists),
   since this is the device the daemon and `tonedeck-panic` switch to. Get it
@@ -74,33 +61,23 @@ A profile is validated against the `ProfileSchema` in
   "BlackHole trap" described in
   [Recover from an Audio Failure](recover-from-audio-failure), where the
   system output never actually reaches a real device.
-- **`captureDeviceName`** — normally left as `'BlackHole 2ch'`, the virtual
-  loopback device every profile shares regardless of which headphones are on
-  the output side [@preset-ts].
-- **`bandTemplate`** — an array of `Band` objects (`id`, `type`, `freq`, `q`,
-  `gain`), each with `gain` typically left at `0` as a template default. This
-  is the six-band skeleton new presets for this profile start from and the
-  set of band ids `tweak --band` is allowed to move without a new preset
-  being created — see
+- **`bandTemplate`** — this is the six-band skeleton new presets for this
+  profile start from and the set of band ids `tweak --band` is allowed to
+  move without a new preset being created — see
   [Tune an Album with the Claude Code Skill](tune-an-album-with-the-skill)
   for why that constraint exists.
-- **`limits`** — `bandGainDb`, `preampDb`, `q`, and `freqHz` are `[min, max]`
-  tuples, and `clipHeadroomDb` is the predicted-peak margin the daemon holds
-  before it auto-trims the preamp. These are the "house" limits enforced on
-  top of the schema's looser sanity bounds, and they should reflect how much
-  gain and headroom the new headphone can actually take before it
-  distorts or feels harsh.
+- **`limits`** — the "house" limits enforced on top of the schema's looser
+  sanity bounds; they should reflect how much gain and headroom the new
+  headphone can actually take before it distorts or feels harsh, not the FT1
+  Pro's numbers left unchanged.
 - **`houseNotes`** — free text fed into the auto-EQ prompt (`eqgen.ts`) for
   every automatically generated preset, so it should record real
   driver-specific observations, not boilerplate. The FT1 Pro's own notes are
-  a useful model: they state that the house default preamp runs at +2 dB and
-  combined boosts around +5 dB are tolerated with a warning rather than
-  rejected, that its planar driver takes a 60 Hz bass shelf cleanly without
-  getting flabby, and that the 3.2 kHz and 5 kHz peaking cuts are the primary
-  levers for harshness [@ft1pro-json]. Write the equivalent for the new
-  headphone — what it takes cleanly, where it gets harsh or muddy, and what
-  its practical headroom is — since this text is the only "training" Claude
-  gets about this specific headphone.
+  a useful model — see the worked example in
+  [Profile Schema](../reference/profile-schema) — but write the equivalent for
+  the new headphone: what it takes cleanly, where it gets harsh or muddy, and
+  what its practical headroom is, since this text is the only "training"
+  Claude gets about this specific headphone [@ft1pro-json].
 
 ## Point presets at the new profile
 
