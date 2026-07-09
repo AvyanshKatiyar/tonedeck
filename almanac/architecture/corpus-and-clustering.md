@@ -30,6 +30,9 @@ sources:
   - id: migrate-kanye
     type: file
     path: scripts/migrate-kanye.ts
+  - id: clustering-spec
+    type: file
+    path: docs/superpowers/specs/2026-06-16-eq-clustering-corpus-design.md
 ---
 
 Building a [tone-clustering](../concepts/tone-clustering) report starts long
@@ -70,10 +73,11 @@ The three sources differ mainly in how much friction they carry:
   Music.app to read every track whose `favorited` property is true, emitting
   tab-separated `title/artist/album` lines that `parseAppleLoved` turns into
   catalog entries [@ingest-apple] [@shared-catalog]. The script's own comment
-  notes that the property name was verified deliberately — the older
-  `loved` property throws AppleScript error `-2753` on current Music.app
-  versions, so the script uses `favorited` instead [@ingest-apple]. No login
-  is required.
+  notes that the property name was verified deliberately, and the design
+  spec behind this pipeline records why: the older `loved` property throws
+  AppleScript error `-2753` on current Music.app versions, so the script
+  uses `favorited` instead [@ingest-apple] [@clustering-spec]. No login is
+  required.
 - `scripts/ingest-ytmusic.ts` is the one source that is both login-gated and
   brittle: it drives `playwright-core` against a real Brave browser instance
   with a persisted profile directory (`~/.tonedeck/ytmusic-profile`),

@@ -130,7 +130,9 @@ composes several editing surfaces around the same `draft` preset from the
   an "Optimize for loudness" button that calls `actions.optimizeForPreamp`,
   which rebalances band gains for a target preamp value against the
   [safety headroom](../../concepts/safety-headroom) limits before pushing
-  the result back into `draft` [@preset-drawer-tsx].
+  the result back into `draft` [@preset-drawer-tsx]. The daemon side of that
+  call is `eqgen.ts`'s `optimizeForPreamp`, the same local-`claude`-CLI
+  mechanism described in [Auto-EQ (AutoDJ)](../daemon/auto-eq).
 - A reason input plus Save/Revert buttons: Save is disabled unless
   `composeChange(base, draft)` finds an actual difference in gains or
   preamp, and calls `actions.save(change, reason)`, the only path that

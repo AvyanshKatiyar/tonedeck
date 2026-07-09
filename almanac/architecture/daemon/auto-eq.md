@@ -18,6 +18,9 @@ sources:
   - id: index-src
     type: file
     path: packages/daemon/src/index.ts
+  - id: auto-eq-spec
+    type: file
+    path: docs/superpowers/specs/2026-06-13-tonedeck-auto-eq-deck-ui-design.md
 ---
 
 `AutoDJ` is the module that lets ToneDeck follow whatever is playing in
@@ -96,9 +99,11 @@ than an API key is recorded in
 Three details in how that subprocess is spawned exist specifically to make
 it reliable under `launchd`, where the daemon actually runs:
 
-- `MAX_THINKING_TOKENS` is set to `'0'` in the child's environment. Without
-  it, `claude -p` can spend roughly 140 seconds thinking before responding,
-  which blows past the generation timeout [@eqgen-src].
+- `MAX_THINKING_TOKENS` is set to `'0'` in the child's environment
+  [@eqgen-src]. Without it, `claude -p` can spend roughly 140 seconds
+  thinking before responding, which blows past the generation timeout — a
+  gotcha documented in the Auto-EQ design spec rather than in a code comment
+  [@auto-eq-spec].
 - `PATH` is widened to include `~/.local/bin` (and `/opt/homebrew/bin`,
   `/usr/local/bin`) ahead of whatever `PATH` the daemon inherited, because
   `launchd` gives processes a minimal `PATH` that usually doesn't include
@@ -148,4 +153,7 @@ behaviors described above [@autodj-test].
 preset's band gains for a new target preamp, not a per-track decision AutoDJ
 makes on its own [@eqgen-src]. It shares the same "shell out to the local
 `claude` CLI with a JSON-only prompt" mechanism as track generation, but it
-is invoked directly by a route handler, not by `AutoDJ`'s poll loop.
+is invoked directly by a route handler, not by `AutoDJ`'s poll loop. The
+UI's only caller is the "Optimize for loudness" button in
+[Library and tuning console](../ui/library-and-tuning-console)'s
+`PresetDrawer`.

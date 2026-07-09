@@ -75,7 +75,9 @@ calling `SwitchAudioSource -s` on the real system output
 [@control-smoke]. On isolated ports (cdsp 12345, http 5057) it engages, then
 applies all 16 builtin presets in sequence, checking after each one that
 CamillaDSP's process ID hasn't changed — the proof that switching presets is
-glitch-free and never respawns the DSP [@control-smoke]. It goes on to check
+glitch-free and never respawns the DSP, per the invariant recorded in
+[Derive the CamillaDSP devices block purely from the profile](../decisions/byte-identical-devices-block)
+[@control-smoke]. It goes on to check
 bypass on/off, that `/api/preview` never touches the on-disk `active.yml`
 config (previews are ephemeral), that the `/ws` websocket delivers at least
 three meter frames within two seconds while engaged, and that `/api/panic`
