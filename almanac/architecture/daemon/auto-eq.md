@@ -1,7 +1,7 @@
 ---
 title: "Auto-EQ (AutoDJ)"
 summary: "AutoDJ polls Apple Music for the current track, resolves a preset for it (exact track, then album, then a freshly generated one via the local Claude CLI), applies it through Lifecycle, and yields to manual control until the next track change."
-topics: [architecture, daemon, audio]
+topics: [architecture, daemon, auto-eq]
 sources:
   - id: autodj-src
     type: file
