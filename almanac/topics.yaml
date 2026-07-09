@@ -1,0 +1,113 @@
+topics:
+  - slug: concepts
+    title: Concepts
+    description: Core vocabulary and mental models for this codebase
+    parents: []
+  - slug: architecture
+    title: Architecture
+    description: System areas, ownership, and runtime flow across ToneDeck's packages
+    parents: []
+  - slug: guides
+    title: Guides
+    description: Task-oriented walkthroughs for operating and extending ToneDeck
+    parents: []
+  - slug: decisions
+    title: Decisions
+    description: Architecturally meaningful choices and their tradeoffs
+    parents: []
+  - slug: reference
+    title: Reference
+    description: Exact lookup material for commands, schemas, and formats
+    parents: []
+  - slug: eq-tuning
+    title: EQ Tuning
+    description: The domain model for designing and adjusting a parametric EQ curve
+    parents: []
+  - slug: vibes
+    title: Vibes
+    description: The five plain-language sliders that map to per-band gain deltas
+    parents: [eq-tuning]
+  - slug: presets
+    title: Presets
+    description: Versioned JSON EQ curves, their schema, and their lifecycle
+    parents: [eq-tuning]
+  - slug: profiles
+    title: Profiles
+    description: Per-headphone band templates and house limits
+    parents: [eq-tuning]
+  - slug: safety
+    title: Safety
+    description: Clamping, headroom prediction, and the warn/reject verdicts
+    parents: [eq-tuning]
+  - slug: biquad
+    title: Biquad Math
+    description: RBJ biquad coefficient and frequency-response math shared across the codebase
+    parents: [eq-tuning]
+  - slug: schema
+    title: Schema
+    description: Exact JSON field contracts for presets and profiles
+    parents: [eq-tuning]
+  - slug: skill
+    title: Claude Code Skill
+    description: The tonedeck-eq skill that drives the CLI from natural language
+    parents: [eq-tuning]
+  - slug: corpus
+    title: Corpus
+    description: Building a catalog of songs and generating a preset for each one
+    parents: []
+  - slug: clustering
+    title: Clustering
+    description: Grouping presets by tone-only curve shape rather than genre
+    parents: [corpus, eq-tuning]
+  - slug: audio
+    title: Audio Signal Chain
+    description: The physical path from Mac system audio through BlackHole and CamillaDSP to headphones
+    parents: []
+  - slug: camilladsp
+    title: CamillaDSP
+    description: The external DSP engine ToneDeck controls and the config format it consumes
+    parents: [audio, daemon]
+  - slug: daemon
+    title: Daemon
+    description: The Fastify control plane that owns CamillaDSP and exposes the HTTP/WS API
+    parents: []
+  - slug: auto-eq
+    title: Auto-EQ
+    description: The AutoDJ module that follows Apple Music and tunes each new track
+    parents: [daemon]
+  - slug: websocket
+    title: Websocket Channel
+    description: The daemon's live /ws channel for meters, state, and Auto-EQ events
+    parents: [daemon]
+  - slug: artwork
+    title: Artwork
+    description: Resolving, caching, and self-healing album art
+    parents: [daemon]
+  - slug: http-api
+    title: HTTP API
+    description: The daemon's REST surface consumed by the CLI, UI, and skill
+    parents: [daemon]
+  - slug: ui
+    title: UI
+    description: The Vite+React web interface served by the daemon
+    parents: []
+  - slug: state-management
+    title: State Management
+    description: The UI's hand-rolled store and its live-preview data flow
+    parents: [ui]
+  - slug: cli
+    title: CLI
+    description: The tonedeck command line and its exit-code contract
+    parents: []
+  - slug: install
+    title: Install
+    description: Getting ToneDeck running on a new Mac, and reversing that
+    parents: []
+  - slug: recovery
+    title: Recovery
+    description: Restoring audio after a crash or a stuck daemon
+    parents: []
+  - slug: testing
+    title: Testing
+    description: Smoke tests and manual verification before relying on a build
+    parents: []
