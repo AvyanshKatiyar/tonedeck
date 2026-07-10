@@ -100,12 +100,12 @@ sketches.
 The system has one guard that exists purely because of a real production
 incident, not a hypothetical one. `emitCamillaYaml` and `emitDevicesBlock` in
 `packages/shared/src/camillayaml.ts` call `assertSafePlaybackDevice` before
-emitting any config, and it throws if the resolved playback device name is
-empty, is the literal string `"null"`, equals the capture device name, or
-contains the substring `"blackhole"` (case-insensitive) [@camillayaml]. The
-file's own header comment explains why: "a generated config with `device:
-null` made CamillaDSP play back INTO BlackHole (the capture loopback) → total
-silence" [@camillayaml] — a config that should have named a real output
+emitting any config; the exact four conditions it rejects are catalogued in
+[CamillaDSP YAML format](../reference/camilladsp-yaml-format) [@camillayaml].
+The file's own header comment explains why the guard exists at all: "a
+generated config with `device: null` made CamillaDSP play back INTO BlackHole
+(the capture loopback) → total silence" [@camillayaml] — a config that should
+have named a real output
 device instead resolved to nothing, and the DSP dutifully played the EQ'd
 signal back into its own input loopback, producing audio that measured as
 present but was inaudible to a human sitting in front of the speakers.

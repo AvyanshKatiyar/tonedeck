@@ -60,7 +60,8 @@ Two shipped examples make this concrete: `presets/builtin/mbdtf.json` tunes
 Kanye West's *My Beautiful Dark Twisted Fantasy* with a +2 dB preamp, a +2 dB
 60 Hz bass shelf, and cuts at 3200 Hz and 5000 Hz to tame upper mids and
 presence [@mbdtf-json], while `presets/builtin/donda.json` uses the same six
-band ids with different gains (+3 dB bass, deeper cuts) to chase a "loud dark
+band ids with different gains — a hotter +3 dB bass shelf, a deeper 3200 Hz
+upper-mid cut, but a shallower 5000 Hz presence cut — to chase a "loud dark
 spacious weight" intent instead [@donda-json]. Both declare
 `"provenance": { "createdBy": "builtin", "history": [] }` and `"profile":
 "ft1pro"` — they are tuned for the same physical headphones but express
