@@ -12,6 +12,9 @@ sources:
   - id: readme
     type: file
     path: README.md
+  - id: corpus-build
+    type: file
+    path: scripts/corpus-build.ts
 ---
 
 ToneDeck ships with exactly one headphone profile, `profiles/ft1pro.json` for
@@ -84,10 +87,15 @@ has to make correctly:
 Any preset you want the daemon to enforce these new limits on must set its own
 `"profile"` field to the new profile's `id`, matching the schema's
 `profile: z.string()` field on `PresetSchema` [@preset-ts]. Existing presets
-built against `ft1pro` keep using the FT1 Pro's limits until you either edit
-their `profile` field or generate new presets — via the skill or
-`corpus:build` — with the new profile passed in, as described in
-[Build a Tone Corpus](build-a-tone-corpus).
+built against `ft1pro` keep using the FT1 Pro's limits until you edit their
+`profile` field by hand, or regenerate them through the skill against the new
+profile. `npm run corpus:build` cannot help here: it reads
+`profiles/ft1pro.json` unconditionally and has no flag or environment variable
+to point it at a different profile [@corpus-build], so batch-generating
+presets for a new headphone currently means either editing that hardcoded
+path in `scripts/corpus-build.ts` or generating each preset individually
+through the skill. See [Build a Tone Corpus](build-a-tone-corpus) for how the
+batch pipeline is structured.
 
 ## Verify
 

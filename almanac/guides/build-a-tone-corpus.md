@@ -51,24 +51,18 @@ to it [@catalog-io-ts]:
 | `npm run ingest:apple` | Apple Music's Loved songs, read via `osascript` against the Music app | No |
 | `npm run ingest:ytmusic` | YouTube Music's Liked-songs playlist, scraped with Playwright against Brave | One-time Google login |
 
-`ingest:kanye` calls the iTunes `lookup` endpoint first for `entity=album` to
-get every collection id, then `entity=song` per album, keeping only rows where
-Kanye is the primary artist, with a 200ms pause between album lookups to stay
-polite to the API [@ingest-kanye-ts]. `ingest:apple` runs an AppleScript
-snippet that walks the Music app's library playlist for tracks whose
-`favorited` property is true (the older `loved` property no longer works) and
-emits tab-separated `title / artist / album` lines with no login involved,
-since it talks to a local, already-signed-in app rather than a web API
-[@ingest-apple-ts]. `ingest:ytmusic` is the one script here that needs
-interactive login: it opens a headed Brave window against a persisted user
-profile at `~/.tonedeck/ytmusic-profile`, navigates to the Liked-songs
-playlist, and — on first run only — waits for you to log into Google in that
-window and press Enter in the terminal before it starts scrolling and
-scraping the virtualized song list [@ingest-ytmusic-ts].
-
-All three write through the same `addToCatalog` helper, which reads the
-existing `~/.tonedeck/catalog.json`, merges in the new entries, and writes the
-result back atomically via a temp file and rename [@catalog-io-ts].
+Only `ingest:ytmusic` needs anything from you while it runs: on first use it
+opens a headed Brave window against a persisted profile at
+`~/.tonedeck/ytmusic-profile` and waits for you to log into Google in that
+window and press Enter in the terminal before it scrolls and scrapes the
+Liked-songs list [@ingest-ytmusic-ts]. `ingest:kanye` [@ingest-kanye-ts] and `ingest:apple` [@ingest-apple-ts] run
+unattended against the iTunes API and the local Music app respectively, and
+all three merge into the same `~/.tonedeck/catalog.json` without clobbering
+each other's entries [@catalog-io-ts]. How each source is queried and
+deduplicated, and why `ingest:apple` reads the `favorited` property instead of
+the older `loved` one, is covered in
+[Corpus and clustering pipeline](../architecture/corpus-and-clustering) —
+this step only needs the commands above.
 
 ## Step 2 — generate a preset per song
 

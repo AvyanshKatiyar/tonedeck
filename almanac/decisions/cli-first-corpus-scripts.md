@@ -14,6 +14,16 @@ sources:
     path: packages/shared/src/cluster.ts
 ---
 
+Building a tone-clustering corpus needs two things ToneDeck's daemon was never
+designed to carry: Playwright driving a real browser to scrape a user's
+YouTube Music library, and a batch job that can call a local LLM hundreds of
+times over several hours. This decision keeps the clustering math itself —
+`clusterPresets` in `packages/shared/src/cluster.ts` — as a dependency-free
+pure function reachable through the `tonedeck clusters` CLI verb, while the
+Playwright scraping and the multi-hour preset generation run only in
+standalone `scripts/`, so the always-on daemon never carries that dependency
+or workload [@cluster-ts] [@ingest-ytmusic].
+
 **Status:** Implemented, per the approved design in
 `docs/superpowers/specs/2026-06-16-eq-clustering-corpus-design.md`
 [@clustering-spec].
@@ -61,8 +71,9 @@ by the daemon: the three ingestors (`scripts/ingest-kanye.ts`,
 `scripts/ingest-apple-liked.ts`, and `scripts/ingest-ytmusic.ts`, the last of
 which is the only one that spawns Playwright [@ingest-ytmusic]) and the batch
 generator `scripts/corpus-build.ts`, which walks the catalog and calls the
-existing `generateTrackEq` for every song without a preset yet
-[@clustering-spec].
+existing `generateTrackEq` — the same local-CLI generation function decided on
+in [Generate EQ via the local claude CLI, not an API key](local-cli-eq-generation-no-api-key) —
+for every song without a preset yet [@clustering-spec].
 
 Two alternatives were named and rejected in the spec [@clustering-spec]:
 

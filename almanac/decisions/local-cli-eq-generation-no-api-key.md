@@ -11,6 +11,14 @@ sources:
     path: docs/superpowers/specs/2026-06-13-tonedeck-auto-eq-deck-ui-design.md
 ---
 
+Auto-EQ needs to author a genuinely track-specific parametric EQ curve for
+every new song, and it needs to do that without adding an Anthropic API key
+anywhere to the daemon's dependency graph. `packages/daemon/src/eqgen.ts`
+gets there by shelling out to the local `claude -p` CLI as a child process
+instead of calling a managed API, trading first-play latency and a
+dependency on an interactively-authenticated CLI for zero key-management
+burden [@eqgen-src].
+
 **Status:** Implemented; the Auto-EQ design spec records "no Anthropic
 API/SDK key path" as a locked non-goal [@auto-eq-spec].
 
