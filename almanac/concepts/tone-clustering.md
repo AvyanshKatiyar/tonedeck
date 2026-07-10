@@ -110,3 +110,11 @@ ingestion as standalone CLI tools rather than daemon code is recorded in
 cluster report names, say, a "tamed presence" cluster, matching that
 character back to concrete EQ moves is the same vocabulary covered in
 [the EQ symptom map](../reference/eq-symptom-map).
+
+`clusterPresets` has no way to know that two presets describe the same
+underlying song — it clusters whatever `kind: "track"` presets exist in the
+store, and a song that has accumulated two independently-generated presets
+under two different slug conventions contributes two entries, possibly to
+two different clusters. [Corpus and clustering](../architecture/corpus-and-clustering)
+covers why that duplication can occur upstream, in `corpus-build.ts`'s
+slug-based resumability check.

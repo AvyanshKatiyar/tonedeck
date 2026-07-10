@@ -9,6 +9,10 @@ sources:
   - id: auto-eq-spec
     type: file
     path: docs/superpowers/specs/2026-06-13-tonedeck-auto-eq-deck-ui-design.md
+  - id: sdk-investigation
+    type: file
+    path: .almanac/pages/eqgen.md
+    note: Retired-format legacy wiki page; its frontmatter records ~15 dated SDK-vs-claude-p investigation sessions from 2026-06-16. Cited only for the synthesized non-determinism finding, not the individual sessions.
 ---
 
 Auto-EQ needs to author a genuinely track-specific parametric EQ curve for
@@ -68,6 +72,23 @@ sent `SIGKILL` and the call is treated as a failure [@eqgen-src]. The
 resulting JSON is schema-validated by `parsePreset` before it's accepted; the
 daemon's `PresetStore` is the layer that applies the authoritative house-limit
 clamp on top of whatever the model returns [@eqgen-src].
+
+`claude -p` was also the deliberate choice over routing the same prompt
+through an SDK-based Claude session, and that choice is stronger than a
+convenience preference. A same-day investigation compared identical
+generation prompts sent through `claude -p` against the same prompts sent
+through an SDK entrypoint with Bash available: the SDK sessions did not
+reliably honor an explicit "respond with only a JSON object, no prose"
+instruction — the same song, the same prompt, and the same branch produced
+either a direct JSON response or a full detour through the interactive
+`tonedeck-eq` skill's CLI workflow, non-deterministically, session to session
+[@sdk-investigation]. `claude -p` does not have this failure mode by
+construction rather than by prompt discipline: it never exposes the Bash tool
+to the model at all, so there is no tool-invocation path for a generation
+call to wander into regardless of how the prompt is worded [@eqgen-src]. Any
+future move of batch or Auto-EQ generation onto an SDK-style entrypoint would
+need an explicit tool-access constraint (not just prompt wording) to keep the
+same JSON-only guarantee this decision currently gets for free.
 
 ## Consequences
 

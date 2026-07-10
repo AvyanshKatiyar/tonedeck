@@ -9,6 +9,13 @@ sources:
   - id: panic-script
     type: file
     path: scripts/tonedeck-panic
+  - id: lifecycle-src
+    type: file
+    path: packages/daemon/src/lifecycle.ts
+  - id: underrun-incident
+    type: file
+    path: .almanac/pages/buffer-underrun-stutter.md
+    note: Retired-format legacy wiki page recording a 2026-06-12 diagnostic incident; kept only as the evidentiary record for the stutter pattern below.
 ---
 
 When ToneDeck's audio chain breaks — silence, the wrong output device
@@ -119,12 +126,48 @@ without running `tonedeck-panic` by hand [@recovery-md]. How the daemon owns
 CamillaDSP and what `reconcile()` checks on boot is described in
 [Audio Signal Chain](../architecture/audio-signal-chain).
 
+## Audible stutter with every health check green
+
+A rarer, harder-to-diagnose failure is a regular audible stutter while
+`tonedeck doctor`, `tonedeck status`, and `tonedeck meters` all report a
+healthy chain — `dspState: Running`, zero clipped samples, signal flowing at
+normal RMS/peak levels. A documented 2026-06-12 incident traced this to
+CamillaDSP itself: a metronome-regular playback buffer underrun (logged in
+`~/.tonedeck/logs/camilladsp.log` as a repeating `Playback interrupted, no
+data available` / `Restarting playback after buffer underrun` pair) after the
+process had run cleanly for close to an hour, with no config change in
+between. The cadence and timing match a stale CoreAudio stream — typically
+left behind by a device re-enumeration or a sleep/wake cycle — that the
+running `camilladsp` process never recovered from on its own
+[@underrun-incident].
+
+The reason this is hard to spot is structural, not just bad luck: none of
+the daemon's health surfaces read the CamillaDSP log, so an underrun never
+reaches `doctor`, `status`, or the `/ws` meter stream — confirmed by
+[Lifecycle](../architecture/daemon/lifecycle)'s watchdogs, which detect a
+stolen or vanished output *device*, not a degraded stream on a device that's
+still correctly selected [@lifecycle-src] [@underrun-incident]. The log file
+is currently the only place this failure mode is visible at all.
+
+The fix is the same shape as the BlackHole trap: cycle the engine so the
+daemon respawns `camilladsp` with fresh CoreAudio streams, rather than
+reasoning about the stream itself.
+
+```sh
+tonedeck off && tonedeck on <preset>
+```
+
+If you suspect this pattern, tail the CamillaDSP log rather than trusting
+`doctor` or `status` alone — a clean bill of health from those commands does
+not rule out this failure mode [@underrun-incident].
+
 ## Where the evidence lives
 
 | File | Contents |
 |---|---|
 | `~/.tonedeck/logs/daemon.out.log` | Daemon stdout |
 | `~/.tonedeck/logs/daemon.err.log` | Daemon stderr — errors and `reconcile()` output |
+| `~/.tonedeck/logs/camilladsp.log` | CamillaDSP's own log — the only place buffer underruns are visible |
 | `~/.tonedeck/state.json` | Current engaged/preset/device state |
 | `~/camilladsp/album-switcher.log` | Legacy switcher log, historical only |
 

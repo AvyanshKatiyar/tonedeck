@@ -9,6 +9,9 @@ sources:
   - id: make-launcher
     type: file
     path: scripts/make-launcher.sh
+  - id: index-src
+    type: file
+    path: packages/daemon/src/index.ts
 ---
 
 ToneDeck runs as two long-lived macOS artifacts installed by
@@ -87,6 +90,46 @@ as a brand-new window. The result was a new window on every single click
 launched, `NSApplication`/LaunchServices activates the already-running
 process instead of relaunching it, so the failure mode the Chrome-based
 launcher had structurally cannot recur.
+
+## Why a rebuild needs a daemon restart, twice over
+
+Two independent staleness traps follow from the LaunchAgent running a fixed
+`node packages/daemon/dist/index.js`, and both mean the same recovery step:
+restart the daemon with `launchctl kickstart -k
+gui/$UID/com.tonedeck.daemon` after any rebuild, not just after a daemon
+change.
+
+The first trap is ordinary build drift: the plist launches compiled
+JavaScript, so editing anything under `packages/daemon/src/` has no effect on
+a running install until `npm run build -w packages/daemon` produces new
+`dist` output *and* the daemon restarts to load it. A daemon that has been
+running for hours is still executing whatever `dist/index.js` looked like
+when it last started, regardless of how recent the source edit is.
+
+The second trap is specific to the UI and easy to misdiagnose because
+nothing about the daemon itself changed. `index.ts` registers
+`@fastify/static` against `packages/ui/dist` with `wildcard: false`
+[@index-src] — with that option, `@fastify/static` enumerates the directory
+once, at server startup, and registers one static route per file it finds
+at that moment. Rebuilding the UI (`npm run build -w packages/ui`) replaces
+`dist` with new, content-hashed filenames (`assets/index-<hash>.js`) without
+restarting the daemon, so the running process still only has routes for the
+old filenames. A request for the new hashed bundle misses every static
+route, falls through to the SPA `setNotFoundHandler`, and gets back
+`index.html` — the browser expects a JS module and instead receives
+`text/html`, which fails strict MIME-type checks and leaves a blank page
+with a console error about an unexpected MIME type. Any new file dropped
+into `packages/ui/public/` (a new favicon, for instance) fails the same way
+until restart. This is invisible at UI-build time because the build itself
+succeeds; it only shows up in the browser, against a daemon that looks
+otherwise healthy.
+
+Neither trap fires on a fresh [install](../guides/install-tonedeck): `install.sh`
+runs `npm run build` for the whole workspace *before* bootstrapping the
+LaunchAgent, so the daemon's very first start already sees current `dist`
+output for both packages. The trap is specific to the dev loop of rebuilding
+against an already-running daemon — restart after every daemon or UI
+rebuild, per [Verify a build with smoke tests](../guides/verify-a-build-with-smoke-tests).
 
 Two `NSApplicationDelegate` methods carry the rest of the single-window
 contract. `applicationShouldTerminateAfterLastWindowClosed` returns `false`,

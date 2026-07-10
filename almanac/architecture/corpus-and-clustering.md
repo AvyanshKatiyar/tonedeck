@@ -105,6 +105,23 @@ reinforces this by treating an HTTP `409` (preset already exists) from `POST
 generate the same song is idempotent rather than a hard failure
 [@corpus-build].
 
+Because resumability is purely a slug-membership check, it is blind to
+*which* naming convention produced an existing preset. Some hand-created or
+skill-created presets predate `corpus-build.ts` and use an older
+`track-{title}` slug convention (e.g. `track-all-of-the-lights`) rather than
+the `slugify(artist, title)` form the resumability check looks for (e.g.
+`kanye-west-all-of-the-lights`) [@corpus-build]. Neither `corpus-build.ts`
+nor `runCorpusBuild` reconciles the two naming schemes, so a corpus run
+treats a song that already has a legacy-slugged preset as not-yet-generated
+and creates a second, independently-generated preset for the same recording
+under the new slug. This is a live, verifiable gap, not a theoretical one:
+`tonedeck list --json` on an installed catalog can show a `track-*`-prefixed
+preset and a `slugify(artist, title)`-prefixed preset both describing the
+same song. The duplication also reaches
+[Tone clustering](../concepts/tone-clustering), since both presets for the
+same song are ordinary entries to `clusterPresets` and can sort into
+different clusters for what a listener would call one song.
+
 The actual generation work is delegated to `runCorpusBuild` in
 `packages/daemon/src/corpus.ts`, described in its own header as "pure
 orchestration: all IO (generation, storage, 'what already exists') is

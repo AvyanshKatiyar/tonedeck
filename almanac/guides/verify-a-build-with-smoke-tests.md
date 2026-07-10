@@ -168,7 +168,13 @@ skips, not failures — do not read a skip as a passing verification of
 anything audio-related [@cdsp-smoke] [@control-smoke]. Conversely,
 `smoke:ui` and `smoke:skill` fail hard on a missing build, so the fix for
 those failures is almost always `npm run build`, not a hardware check
-[@ui-smoke] [@skill-smoke]. If any smoke leaves a stray `camilladsp` process
+[@ui-smoke] [@skill-smoke]. A `smoke:ui` run against a *stale* build can also
+fail in a way that looks like a broken UI rather than a missing one: the
+daemon snapshots `packages/ui/dist` at startup and never re-reads it, so
+rebuilding the UI without restarting the daemon between builds reproduces
+the same blank-page failure described in
+[Install and LaunchAgent design](../architecture/install-and-launch-agent).
+If any smoke leaves a stray `camilladsp` process
 behind (visible as a non-empty `pgrep -x camilladsp` after the run), each
 script's own cleanup logs that as a failure — but `tonedeck-panic` is the
 fastest manual cleanup in that situation.
