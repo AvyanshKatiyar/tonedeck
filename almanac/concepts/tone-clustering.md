@@ -68,7 +68,7 @@ between their members, and stops merging once the closest remaining pair
 exceeds a threshold (1.5 dB RMS by default) [@cluster-ts]. Each finished
 cluster is also annotated with the id of its nearest other cluster and the
 exact dB gap to it (`nearestDistanceDb`) — that gap is the merge-height number
-the spec calls "the variance that keeps them separate" [@cluster-ts]
+the spec calls "the variance" that "forced a separate class" [@cluster-ts]
 [@clustering-spec]. A test constructs two near-identical bass curves and one
 unrelated treble curve and confirms they resolve into a two-member bass
 cluster and a one-member treble cluster, with the reported gap to the nearest

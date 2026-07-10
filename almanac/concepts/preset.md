@@ -22,9 +22,9 @@ actually filters the audio is a generated artifact derived from a preset plus
 a [profile](profile), never hand-edited (see
 [the CamillaDSP client](../architecture/daemon/camilladsp-client)) [@preset-ts].
 Everything else in ToneDeck — the [vibes](vibes) sliders, the CLI's
-`--band`/`--gain` flags, the [safety clamps](safety-headroom), the
-[tone-clustering](tone-clustering) engine — reads or writes this one
-document shape.
+[`--band`/`--gain` flags](../reference/cli-commands), the
+[safety clamps](safety-headroom), the [tone-clustering](tone-clustering)
+engine — reads or writes this one document shape.
 
 ## Shape of a preset
 

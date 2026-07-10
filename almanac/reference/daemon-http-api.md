@@ -99,7 +99,7 @@ Every create/update runs through `PresetStore`'s `_runSafety`, which clamps out-
 
 `GET /api/health` is registered directly on the Fastify instance in `packages/daemon/src/index.ts`, ahead of every plugin, and returns `{ ok: true, version, presets: store.count }`; it is what `tonedeck doctor` and `tonedeck health` check first, and what the native launcher polls to decide whether a daemon is already running [@daemon-index].
 
-`GET /ws` is a raw WebSocket route (registered only when the audio control plane is enabled) that adds every connecting socket to a shared `MeterBroadcaster` [@daemon-index]. Four message shapes are pushed over that socket, each with a `type` discriminant [@meters-ts]:
+`GET /ws` is a raw WebSocket route (registered only when the audio control plane is enabled) that adds every connecting socket to a shared [`MeterBroadcaster`](../architecture/daemon/meters-and-websocket) [@daemon-index]. Four message shapes are pushed over that socket, each with a `type` discriminant [@meters-ts]:
 
 | `type` | Shape | Trigger |
 |---|---|---|

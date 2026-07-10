@@ -31,7 +31,10 @@ armed/disarmed state is persisted across daemon restarts to
 `~/.tonedeck/auto.json` [@autodj-src] [@index-src]. The decision to build this
 as one module living inside the daemon process, rather than as a separate
 watcher script, is recorded in
-[In-daemon AutoDJ module](../../decisions/in-daemon-autodj-module).
+[In-daemon AutoDJ module](../../decisions/in-daemon-autodj-module). The mode
+and generation-in-progress changes `AutoDJ` emits are relayed to the UI over
+the same channel as meters and lifecycle events — see
+[The meter broadcaster and the /ws channel](meters-and-websocket).
 
 ## Reading what's playing
 

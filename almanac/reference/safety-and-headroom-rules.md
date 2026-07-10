@@ -152,6 +152,10 @@ even full preamp trim was already accounted for and found insufficient).
 - The hard reject ceiling is `profile.limits.clipHeadroomDb + 6` dB of
   residual peak after full preamp trim — 9 dB for the `ft1pro` profile.
 
-These rules are enforced where presets are created, tweaked, or activated in
-the [preset store](../architecture/daemon/preset-store), and the underlying
-concept is explained in [safety and headroom](../concepts/safety-headroom).
+These rules are enforced in two places: the [preset store](../architecture/daemon/preset-store)
+runs `clampPreset`, `autoTrim`, and `headroomVerdict` on every create and
+update, while [Lifecycle](../architecture/daemon/lifecycle) calls `clampPreset`
+again in `preview` and computes a fresh `headroomVerdict` after every
+`applyPreset`, since a preset can be edited, previewed, or applied at
+different times and each path needs its own up-to-date verdict. The
+underlying concept is explained in [safety and headroom](../concepts/safety-headroom).

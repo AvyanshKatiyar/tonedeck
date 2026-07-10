@@ -1,11 +1,14 @@
 ---
 title: "UI Library Browsing and Tuning Console"
-summary: "App.tsx composes a Spotify-style three-pane shell -- a Sidebar and artist/album browsing grid on the left and center, and a persistent PresetDrawer tuning console on the right that follows whatever preset is currently live."
+summary: "App.tsx composes a Spotify-style three-pane shell -- a Sidebar and artist/album browsing grid on the left and center, and a toggleable PresetDrawer tuning console on the right that follows whatever preset is currently live."
 topics: [architecture, ui]
 sources:
   - id: app-tsx
     type: file
     path: packages/ui/src/App.tsx
+  - id: topbar-tsx
+    type: file
+    path: packages/ui/src/components/TopBar.tsx
   - id: sidebar-tsx
     type: file
     path: packages/ui/src/components/Sidebar.tsx
@@ -50,15 +53,25 @@ sources:
 `App.tsx`'s `Shell` component lays out ToneDeck's main screen as three
 panes plus a footer: a `Sidebar` on the left, a scrollable center column
 that stacks a `TopBar`, the `NowLiveCard` hero, and an `ArtistSection` grid,
-and a persistent `PresetDrawer` tuning console on the right, with a
-full-width `NowPlayingBar` spanning the bottom [@app-tsx]. Browsing and
-tuning are two separate concerns built on the same
-[store](state-and-data-flow) and the same daemon: the left/center panes
-let a listener find and play a preset, and the right pane is a permanent
-console for editing whichever preset the listener is currently looking at.
-The connective piece between them is "follow-live" — the console defaults
-to always showing whatever is actually playing, and only detaches from
-that when the listener explicitly starts editing something else.
+and a `PresetDrawer` tuning console on the right, with a full-width
+`NowPlayingBar` spanning the bottom [@app-tsx]. Browsing and tuning are two
+separate concerns built on the same [store](state-and-data-flow) and the
+same daemon: the left/center panes let a listener find and play a preset,
+and the right pane is the console for editing whichever preset the
+listener is currently looking at. The connective piece between them is
+"follow-live" — the console defaults to always showing whatever is
+actually playing, and only detaches from that when the listener explicitly
+starts editing something else.
+
+The right pane itself is toggleable, not permanent: `Shell` holds a
+`nowPlayingOpen` boolean (default `true`), flipped by a button in
+`TopBar`, and the whole `<aside className="rightpanel">` — placeholder or
+`PresetDrawer` alike — is only rendered while it's `true` [@app-tsx]
+[@topbar-tsx]. Closing it collapses the app to a two-pane layout
+(`app--no-right`) rather than hiding the console behind an empty state;
+reopening it does not lose `state.drawerSlug` or `draft`, since those live
+in the [store](state-and-data-flow) independent of whether the pane is
+currently mounted.
 
 ## Follow-live: the console tracks or detaches from what's playing
 
@@ -101,7 +114,10 @@ album tile: artwork, a hover play button that applies the album (or its
 first song, via the same `primarySlug` fallback used by `Sidebar`) and puts
 it live, a hover edit pencil that opens the drawer, and a click on the
 cover that toggles the expanded track list one level up in
-`ArtistSection` [@album-deck-tsx].
+`ArtistSection` [@album-deck-tsx]. The edit pencil only renders when the
+deck has an album-kind preset (`deck.albumSlug`) — a deck built entirely
+from track-kind presets with no containing album has nothing at the
+album level to edit, so it shows only the play button [@album-deck-tsx].
 
 ## The console: PresetDrawer and its editing surfaces
 

@@ -86,13 +86,14 @@ instance into the broadcaster so these events reach the UI without the UI
 having to poll for them [@daemon-index].
 
 The constructor also accepts an optional `autoSource`, an object with an
-`on('auto', ...)` method. `packages/daemon/src/index.ts` passes the AutoDJ
-module in this slot, constructing it before the broadcaster specifically so
-it can be handed in [@daemon-index]. AutoDJ emits an `'auto'` event whenever
-its mode changes between `off`/`armed`/`yielded`, and a second `'auto'`
-event carrying `generating: true`/`false` while it is mid-generation for a
-newly detected track [@autodj-src]. `MeterBroadcaster` rebroadcasts each of
-these as `{ type: 'auto', ...payload }` to every socket [@meters-src].
+`on('auto', ...)` method. `packages/daemon/src/index.ts` passes the
+[Auto-EQ](auto-eq) module in this slot, constructing it before the
+broadcaster specifically so it can be handed in [@daemon-index]. AutoDJ
+emits an `'auto'` event whenever its mode changes between
+`off`/`armed`/`yielded`, and a second `'auto'` event carrying
+`generating: true`/`false` while it is mid-generation for a newly detected
+track [@autodj-src]. `MeterBroadcaster` rebroadcasts each of these as
+`{ type: 'auto', ...payload }` to every socket [@meters-src].
 
 The practical consequence is that the UI's single `/ws` connection is
 multiplexed across three unrelated concerns — meters, engagement/apply

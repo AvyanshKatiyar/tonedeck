@@ -105,12 +105,14 @@ inspection after the run [@ui-smoke].
 
 ## smoke:skill — keeping the skill's documented commands honest
 
-`skill-smoke.mjs` exists to catch a specific failure mode: the Claude Code
-skill's `SKILL.md` and its reference docs document `tonedeck ...` commands in
-prose and code fences, and nothing else checks that those commands still
-match the real CLI as the CLI evolves. The script parses every fenced command
-block and inline `` `tonedeck ...` `` span out of `SKILL.md` and the three
-reference files, then runs each one against a live test daemon on port 5068
+`skill-smoke.mjs` exists to catch a specific failure mode: the
+[Claude Code skill](tune-an-album-with-the-skill)'s `SKILL.md` and its
+reference docs document `tonedeck ...` commands in prose and code fences,
+and nothing else checks that those commands still match the real
+[CLI](../reference/cli-commands) as it evolves. The script parses every
+fenced command block and inline `` `tonedeck ...` `` span out of `SKILL.md`
+and the three reference files, then runs each one against a live test
+daemon on port 5068
 [@skill-smoke]. Port 5068 is deliberately not 5060 — the comment in the file
 notes that Node's `fetch` fails against `127.0.0.1:5060` on the test machine
 even though `curl` succeeds, an apparent SIP-ALG/undici interaction, so the

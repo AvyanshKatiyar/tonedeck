@@ -11,6 +11,15 @@ sources:
     path: RECOVERY.md
 ---
 
+ToneDeck's normal emergency stop, `POST /api/panic`, only works if the
+Fastify daemon is alive enough to answer HTTP requests. Because system audio
+is routed through the BlackHole loopback and depends on CamillaDSP actually
+running to reach real hardware, a dead or hung daemon is exactly the moment a
+recovery path is needed most. The project's answer is `scripts/tonedeck-panic`,
+a standalone zsh script with no Node.js or daemon dependency at all, so
+"the control plane is unreachable" and "audio can be recovered" are never the
+same failure [@panic-script].
+
 **Status:** Implemented.
 
 ## Context

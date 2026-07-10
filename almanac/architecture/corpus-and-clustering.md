@@ -115,9 +115,9 @@ nor `runCorpusBuild` reconciles the two naming schemes, so a corpus run
 treats a song that already has a legacy-slugged preset as not-yet-generated
 and creates a second, independently-generated preset for the same recording
 under the new slug. This is a live, verifiable gap, not a theoretical one:
-`tonedeck list --json` on an installed catalog can show a `track-*`-prefixed
-preset and a `slugify(artist, title)`-prefixed preset both describing the
-same song. The duplication also reaches
+[`tonedeck list --json`](../reference/cli-commands) on an installed catalog
+can show a `track-*`-prefixed preset and a `slugify(artist, title)`-prefixed
+preset both describing the same song. The duplication also reaches
 [Tone clustering](../concepts/tone-clustering), since both presets for the
 same song are ordinary entries to `clusterPresets` and can sort into
 different clusters for what a listener would call one song.
