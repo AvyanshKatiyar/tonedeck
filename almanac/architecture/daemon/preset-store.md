@@ -108,13 +108,13 @@ trip a warning if freshly created is still allowed to be restored unchanged
 Crucially, the revert operation snapshots the *current* preset before
 overwriting it, bumps the version number forward (never backward), and logs
 a history entry like `"reverted to v2"` [@presets-src]. `presets.test.ts`
-demonstrates the consequence directly: reverting a version-4 preset back to
-its v2 snapshot produces a *new* version 5 (not version 2), and that new
-version 5 can itself be reverted again via `{ toVersion: 3 }` to produce
-version 5's own successor — a revert is exactly as undoable as any other edit
-[@presets-test]. Version numbers in ToneDeck only ever increase; "going back"
-in the UI or CLI is really "creating a new version whose content matches an
-old one."
+demonstrates the consequence directly: after two edits bring a preset to
+version 3, a bare revert restores its v2 snapshot but produces a *new*
+version 4 (not version 2), and that new version 4 can itself be reverted
+again via `{ toVersion: 3 }` to produce version 5 — a revert is exactly as
+undoable as any other edit [@presets-test]. Version numbers in ToneDeck only
+ever increase; "going back" in the UI or CLI is really "creating a new
+version whose content matches an old one."
 
 `PresetStore` is what [Lifecycle](lifecycle) reads presets and profiles from
 to build a CamillaDSP config, what [Auto-EQ](auto-eq) writes freshly

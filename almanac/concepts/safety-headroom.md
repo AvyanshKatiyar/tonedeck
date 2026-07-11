@@ -60,13 +60,19 @@ tuning risks.
 
 - **`ok`** — the predicted peak is at or under `clipHeadroomDb`; no trim
   needed.
-- **`warn`** — the peak exceeds `clipHeadroomDb`, but trimming the preamp
-  down toward its profile minimum would bring the peak back under headroom.
-  The function computes exactly how much trim is needed
-  (`maxBoostDb - clipHeadroomDb`, capped by how much preamp room is actually
-  available) and reports it as `suggestedPreampTrimDb`, alongside a warning
-  that explicitly says the suggestion is "informational — playback is not
-  blocked" [@safety-ts].
+- **`warn`** — the peak exceeds `clipHeadroomDb` but stays within the hard
+  ceiling below. The function computes the trim needed to reach
+  `clipHeadroomDb` (`maxBoostDb - clipHeadroomDb`), capped by how much preamp
+  room is actually available before the profile minimum, and reports it as
+  `suggestedPreampTrimDb` [@safety-ts]. When enough preamp room exists, that
+  trim brings the peak exactly back to `clipHeadroomDb`; when the preset's
+  preamp is already close to the profile minimum, the cap binds instead, and
+  the suggested trim only reduces the peak partway — it still exceeds
+  `clipHeadroomDb` afterward, just not by more than the 6 dB the `reject`
+  ceiling allows. Either way the warning explicitly says the suggestion is
+  "informational — playback is not blocked" [@safety-ts]. The exact cases are
+  worked out in
+  [the safety and headroom rules reference](../reference/safety-and-headroom-rules).
 - **`reject`** — reserved for the one case trimming cannot fix: even after
   trimming the preamp all the way to the profile's minimum, the residual peak
   would still sit more than 6 dB above `clipHeadroomDb`. This is the module's

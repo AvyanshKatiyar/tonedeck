@@ -90,7 +90,7 @@ sets `AbandonProcessGroup` so CamillaDSP, which the daemon spawns detached,
 keeps running even if the daemon itself restarts — control-plane restarts must
 never mean silence [@install-sh]. This launch-agent design, and what the
 daemon does on boot to reconcile state, is covered in
-[Install and Launch Agent](../architecture/install-and-launch-agent).
+[Install and LaunchAgent design](../architecture/install-and-launch-agent).
 
 `scripts/install-skill.sh`, run as step 6, symlinks this repo's
 `skill/tonedeck-eq` directory to `~/.claude/skills/tonedeck-eq`. It is

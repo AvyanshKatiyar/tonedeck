@@ -33,4 +33,9 @@ Its preset-resolution order in `resolveAndApply` — exact track, then album, th
 
 Because `AutoDJ` lives inside the daemon process and calls the same `Lifecycle.applyPreset`, a manual `tonedeck apply` and an Auto-EQ-triggered switch can never race each other into an inconsistent CamillaDSP state — `Lifecycle` already serializes all of its mutating methods through a single mutex, and `AutoDJ` is just another caller of that same locked interface. This is the direct benefit of not building Auto-EQ as a separate process: there is no second entry point into audio control that would need its own locking story.
 
-The tradeoff is that `AutoDJ`'s poll loop, its debounce timers, and its calls out to generate new presets (see [Auto-EQ architecture](../architecture/daemon/auto-eq) for the exact generation budget) all run inside the same always-on process that must stay responsive for real-time audio control. `AutoDJ` guards against this in its own code: it tracks in-flight generations per track ID so a track is never generated twice concurrently, enforces a default cap of 30 generations per hour, and backs off a track for 60 seconds after a failed generation so a slow or misbehaving CLI call cannot be retried every poll tick [@autodj]. These guards exist specifically because a runaway generation loop would degrade the one process the whole audio chain depends on, not because generation itself is expensive to call occasionally.
+The tradeoff is that `AutoDJ`'s poll loop, its debounce timers, and its calls out to generate new presets (see [Auto-EQ architecture](../architecture/daemon/auto-eq) for the exact generation budget) all run inside the same always-on process that must stay responsive for real-time audio control. `AutoDJ` guards against this in its own code with an in-flight dedup, an
+hourly generation cap, and a post-failure cooldown — see
+[Auto-EQ](../architecture/daemon/auto-eq) for the exact numbers and
+mechanics [@autodj]. These guards exist specifically because a runaway
+generation loop would degrade the one process the whole audio chain depends
+on, not because generation itself is expensive to call occasionally.

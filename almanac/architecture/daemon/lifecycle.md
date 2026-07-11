@@ -43,9 +43,11 @@ concurrent HTTP calls can never interleave into, for example, two competing
 CamillaDSP spawns [@lifecycle-src]. `panic()` and `status()` deliberately
 bypass that lock: panic has to be able to fire even while a slow `engage` is
 holding it, and `status()` is read-only and needs to stay responsive no
-matter what else is in flight. The reasoning behind panic's independence from
-normal locking and from the daemon's own health is spelled out further in
-[Panic independent of the daemon](../../decisions/panic-independent-of-daemon).
+matter what else is in flight. This in-process lock bypass is a narrower,
+different independence than the one
+[Panic independent of the daemon](../../decisions/panic-independent-of-daemon)
+covers — that decision is about `scripts/tonedeck-panic` working even when
+the whole daemon process is dead, not about `Lifecycle.panic()`'s locking.
 
 Third, a fresh `CdspClient` is created for every engage/spawn cycle rather
 than reused, because a client that has called `exit()` or `stop()`
@@ -144,7 +146,9 @@ is wrapped so that a failure in one step doesn't prevent the next, and the
 method always returns a status object rather than propagating an error. That
 shape exists so a route handler can always answer "yes, audio is stopped"
 even if the daemon's own internal bookkeeping about what it spawned has
-drifted from reality — the full reasoning is in
+drifted from reality. `scripts/tonedeck-panic` extends the same never-fail
+philosophy one level further, working even when this in-process method can't
+run at all because the daemon itself is dead, as covered in
 [Panic independent of the daemon](../../decisions/panic-independent-of-daemon).
 
 ## Boot-time reconciliation: adopt, never re-spawn

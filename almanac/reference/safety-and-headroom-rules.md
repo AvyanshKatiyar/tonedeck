@@ -88,11 +88,18 @@ through untouched (`ok`) or passes through with an informational trim
 suggestion (`warn`). The comment at the top of `safety.ts` states the policy
 explicitly: "warnings inform, they don't block" [@safety-ts].
 
-`warn` is the rescuable middle case: the curve exceeds the clip headroom, but
-trimming the preamp by `suggestedPreampTrimDb` (capped at `availableTrim`)
-would bring the predicted peak back down to `clip`. The verdict still returns
-successfully and playback is not blocked; the caller is only handed a
-suggested number and a warning string.
+`warn` is the rescuable-but-not-always-fully-fixed middle case: the curve
+exceeds the clip headroom but the residual after a full preamp trim still
+stays within the `clip + 6 dB` ceiling. `suggestedPreampTrimDb` is
+`maxBoostDb - clip`, capped at `availableTrim`. When `availableTrim` is large
+enough, applying the suggested trim brings the predicted peak exactly down to
+`clip`. When the preset's preamp is already close to the profile minimum,
+`availableTrim` is the binding constraint instead: the suggested trim only
+reduces the peak by `availableTrim`, leaving a residual peak above `clip` —
+though always at or under `clip + 6 dB`, since exceeding that is exactly what
+triggers `reject` instead. Either way the verdict still returns successfully
+and playback is not blocked; the caller is only handed a suggested number and
+a warning string.
 
 ### Worked examples from the test suite
 

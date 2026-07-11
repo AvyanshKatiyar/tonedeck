@@ -161,13 +161,20 @@ silently) without the visible curve ever looking wrong, which is the
 deliberate trade-off of decoupling "what the UI shows" from "what
 CamillaDSP is currently playing."
 
-`Save` (`PUT /api/presets/:slug`) is the only action that commits `draft`
-as the new `base`, and it's the only point where a change becomes
-persistent rather than a live preview [@store-actions]. `Revert` is purely
-client-side — it resets `draft` back to `base` and the vibe sliders back to
-zero with no network call at all, because there's nothing on the daemon
-side to undo; the daemon was only ever previewing the draft, never treating
-it as saved state [@store-shape].
+`Save` (`PUT /api/presets/:slug`) is the action that promotes an edited
+`draft` into a new persisted `base`, and it's the point where a locally-drawn
+curve becomes durable rather than a live preview [@store-actions]. `Revert` is
+purely client-side — it resets `draft` back to `base` and the vibe sliders
+back to zero with no network call at all, because there's nothing on the
+daemon side to undo; the daemon was only ever previewing the draft, never
+treating it as saved state [@store-shape]. `resetOriginal` (the drawer's
+"Reset to original" action) is a second, separate way a change becomes
+persistent: it calls the daemon's revert endpoint, and the reverted preset it
+gets back is dispatched as a fresh `drawerOpen`, which replaces both `base`
+and `draft` with the server's result — bypassing the local draft-editing path
+entirely rather than promoting it [@store-actions] [@store-shape]. The daemon
+side of that revert is a real new preset version, not an undo, as covered in
+[Preset versioning snapshot model](../../decisions/preset-versioning-snapshot-model).
 
 This whole pattern — instant local math, a debounced side channel to make
 it audible, and a single explicit save step to make it permanent — is what

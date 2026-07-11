@@ -64,8 +64,8 @@ and broadcast to every currently open socket, skipping any socket whose
 
 If a poll throws — for example because CamillaDSP dropped its websocket
 mid-tick — the error is swallowed silently. The comment at the top of the
-file is explicit about why: "the watchdog owns failure handling; the meter
-loop is a best-effort read" [@meters-src]. That watchdog is
+file is explicit about why: "the lifecycle watchdog owns failure handling;
+the meter loop is a best-effort read" [@meters-src]. That watchdog is
 [Lifecycle](lifecycle)'s own device-check interval, which independently
 detects a vanished device or a stolen system output and disengages when
 appropriate. `MeterBroadcaster` deliberately does not duplicate that
