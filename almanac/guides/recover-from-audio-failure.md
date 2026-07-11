@@ -106,24 +106,39 @@ rest of the CLI's verbs are catalogued in
 ## The "BlackHole trap"
 
 The specific failure mode ToneDeck is most prone to is being **engaged with no
-CamillaDSP running** — for example after CamillaDSP crashes. The Mac's system
-output is still pointed at BlackHole 2ch (the virtual loopback ToneDeck
-switched it to), but nothing is reading from that loopback and applying an EQ,
-so audio simply disappears with no error dialog. This is worth recognizing by
-name because the symptom ("silence, no crash reported") doesn't obviously
-point at CamillaDSP as the cause [@recovery-md]. The fix is the same panic
-script, followed by re-engaging:
+CamillaDSP running**. The Mac's system output is still pointed at BlackHole
+2ch (the virtual loopback ToneDeck switched it to), but nothing is reading
+from that loopback and applying an EQ, so audio simply disappears with no
+error dialog [@recovery-md].
+
+If the daemon process is still running when CamillaDSP crashes, it does not
+need any of this — [Lifecycle](../architecture/daemon/lifecycle) registers an
+exit handler on the CamillaDSP child process, and an unexpected exit
+immediately restores real output and clears `engaged` in `state.json` on its
+own, with no command to run [@lifecycle-src]. The trap that actually needs
+manual recovery is narrower: CamillaDSP disappearing in a way the daemon never
+observes, most commonly because the daemon itself also crashed, was killed, or
+was mid-restart at the same moment — for example a Mac sleep/wake cycle or a
+force-quit that takes down both processes together. In that case the next
+daemon boot's `reconcile()` only clears the stale `engaged` flag once it finds
+nothing answering on the CamillaDSP port; it deliberately does **not** call the
+routine that restores system output, since a fresh daemon process has no way
+to know whether a still-running previous instance already fixed the output
+before it died [@lifecycle-src]. The result is a daemon that reports healthy
+(`engaged: false`, no errors) while the Mac's system output is still silently
+parked on BlackHole. This is worth recognizing by name because the symptom
+("silence, no crash reported, daemon looks fine") doesn't obviously point at
+CamillaDSP as the cause. The fix is the panic script, followed by
+re-engaging:
 
 ```sh
 tonedeck-panic        # kills any DSP remnant, restores real output
 tonedeck on mbdtf     # or whichever preset you want to re-engage
 ```
 
-The daemon's `reconcile()` routine, which runs on daemon boot, also
-independently detects and clears a stale `engaged` flag left over from a
-crash, so restarting the daemon (see step 5 above) can resolve the trap even
-without running `tonedeck-panic` by hand [@recovery-md]. How the daemon owns
-CamillaDSP and what `reconcile()` checks on boot is described in
+How the daemon owns CamillaDSP, and the split between the crash self-heal and
+`reconcile()`'s boot-time cleanup, is described in
+[Lifecycle](../architecture/daemon/lifecycle) and
 [Audio Signal Chain](../architecture/audio-signal-chain).
 
 ## Audible stutter with every health check green
@@ -144,8 +159,8 @@ running `camilladsp` process never recovered from on its own
 The reason this is hard to spot is structural, not just bad luck: none of
 the daemon's health surfaces read the CamillaDSP log, so an underrun never
 reaches `doctor`, `status`, or the `/ws` meter stream — confirmed by
-[Lifecycle](../architecture/daemon/lifecycle)'s watchdogs, which detect a
-stolen or vanished output *device*, not a degraded stream on a device that's
+[Lifecycle](../architecture/daemon/lifecycle)'s device watchdog, which detects
+a stolen or vanished output *device*, not a degraded stream on a device that's
 still correctly selected [@lifecycle-src] [@underrun-incident]. The log file
 is currently the only place this failure mode is visible at all.
 

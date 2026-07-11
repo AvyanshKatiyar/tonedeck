@@ -37,12 +37,13 @@ different problems [@safety-ts]:
 **`clampPreset`** enforces the profile's `limits` — `bandGainDb`, `q`,
 `freqHz`, and `preampDb` — band by band and on the overall preamp. Any value
 outside its range is clamped to the nearest bound and a warning string is
-pushed describing exactly what moved and why (e.g. `Band "Bass" gain 9 dB
-clamped to 6 dB (limit -8..6 dB)`) [@safety-ts]. It never mutates its input;
-it returns a new preset plus a `warnings` array [@safety-test]. This is a
-per-value sanity check: it stops a single band or the preamp from being
-configured outside what the hardware and the house style consider reasonable,
-regardless of how the other bands are set.
+pushed describing exactly what moved and by how much [@safety-ts]. It never
+mutates its input; it returns a new preset plus a `warnings` array
+[@safety-test]. This is a per-value sanity check: it stops a single band or
+the preamp from being configured outside what the hardware and the house
+style consider reasonable, regardless of how the other bands are set. The
+exact warning-string format is catalogued in
+[the safety and headroom rules reference](../reference/safety-and-headroom-rules).
 
 **`headroomVerdict`** asks a different question: even if every individual
 band is within limits, does the *combined* response clip? It renders the

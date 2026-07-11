@@ -28,8 +28,9 @@ The daemon subfolder covers the control plane in detail, split by
 responsibility:
 
 - [Lifecycle](daemon/lifecycle) — the class that owns real audio
-  state: engage, apply, preview, bypass, disengage, panic, and the watchdogs
-  that detect a stolen or vanished output device.
+  state: engage, apply, preview, bypass, disengage, panic, the device
+  watchdog that detects a stolen or vanished output device, and the
+  exit-triggered handler that self-heals an unexpected CamillaDSP crash.
 - [CamillaDSP client](daemon/camilladsp-client) — the websocket
   protocol used to drive the CamillaDSP process.
 - [Preset store](daemon/preset-store) — the file-backed store

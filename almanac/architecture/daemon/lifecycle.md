@@ -21,9 +21,10 @@ authority is deliberate: audio state on a real machine cannot be reasoned
 about safely if two code paths can both decide to switch the output device or
 spawn a second CamillaDSP process. The class exposes six operations —
 `engage`, `applyPreset`, `preview`, `bypass`, `disengage`, and `panic` — plus a
-boot-time `reconcile()` and a pair of background watchdogs, and the header
-comment in the source file states the invariants those operations are built
-to defend before a single line of implementation appears [@lifecycle-src].
+boot-time `reconcile()`, an interval-based device watchdog, and an
+exit-triggered crash handler, and the header comment in the source file states
+the invariants those operations are built to defend before a single line of
+implementation appears [@lifecycle-src].
 
 ## The invariants that shape every method
 
@@ -151,6 +152,23 @@ philosophy one level further, working even when this in-process method can't
 run at all because the daemon itself is dead, as covered in
 [Panic independent of the daemon](../../decisions/panic-independent-of-daemon).
 
+## Self-healing a CamillaDSP crash while the daemon stays alive
+
+`engage()` registers `child.once('exit', (code) => this._onChildExit(code))`
+on the CamillaDSP process it spawns [@lifecycle-src]. If that process ever
+exits on its own — a crash, `pkill -x camilladsp` run by something other than
+`panic()`, anything that isn't `Lifecycle` deliberately tearing the chain
+down itself — `_onChildExit` fires immediately and, under the same mutex
+every other mutating method uses, calls `_safeDisengageAfterCrash()`: it
+restores the system output to a real device, closes the (now-dead) websocket
+client, and clears `engaged` in `state.json`, all best-effort and tolerant of
+each step failing on its own [@lifecycle-src]. This is a second, independent
+safety net from the device watchdog described below — it is event-driven
+(fires the instant the child process dies) rather than polled, and it exists
+specifically so an unexpected CamillaDSP crash while the daemon process is
+still up and running never leaves the Mac's system output stuck on the
+BlackHole loopback with nothing consuming it.
+
 ## Boot-time reconciliation: adopt, never re-spawn
 
 `reconcile()` runs once when the daemon starts. If `state.json` says
@@ -159,14 +177,26 @@ CamillaDSP websocket at the configured port with a short connect timeout; if
 something answers `getState()`, that process is adopted as the live client
 and the device watchdog restarts around it — the code comment is explicit
 that this path never spawns a new CamillaDSP process, only adopts one already
-running [@lifecycle-src]. If nothing answers, the stale `engaged` flag is
-cleared instead. This is what makes the daemon a genuine control plane rather
-than the audio path's actual owner: a daemon crash or redeploy does not kill
-music that's currently playing, because the next daemon instance finds the
-still-running CamillaDSP process and reattaches to it rather than restarting
-it.
+running [@lifecycle-src]. If nothing answers, `reconcile()` only clears the
+stale `engaged` flag — unlike `_onChildExit` above, it does **not** call
+`_restoreOutput()`, so the system output is left wherever it was, which is
+often still pointed at the BlackHole loopback [@lifecycle-src]. This asymmetry
+is deliberate rather than an oversight: `_onChildExit` runs inside the same
+live process that switched output to BlackHole in the first place, so
+restoring it is safe and expected; `reconcile()` runs in a brand-new process
+after a restart, with no way to know whether the *previous* daemon instance
+already restored the output before it died, so silently switching the output
+device again on every boot would risk fighting a real, already-correct state.
+This is what makes the daemon a genuine control plane rather than the audio
+path's actual owner: a daemon crash or redeploy does not kill music that's
+currently playing, because the next daemon instance finds the still-running
+CamillaDSP process and reattaches to it rather than restarting it — but a
+daemon crash or redeploy that overlaps with CamillaDSP itself dying is exactly
+the gap `tonedeck-panic` exists to close, since `reconcile()` alone does not
+restore audio in that case (see
+[Recover from an audio failure](../../guides/recover-from-audio-failure)).
 
-## The watchdogs: vanished devices and stolen output
+## The device watchdog: vanished devices and stolen output
 
 While engaged, a 3-second interval (`deviceCheckMs`) runs
 `_checkDeviceStillPresent`, which defends against two separate hazards

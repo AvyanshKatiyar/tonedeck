@@ -26,8 +26,9 @@ otherwise have to dial in by frequency and decibel. Nobody tuning an album by
 ear thinks in terms of "boost the 60 Hz lowshelf 0.6 dB per step"; they think
 "make it warmer." Vibes exist so that vocabulary can drive a [preset](preset)
 directly, while every other part of ToneDeck — the safety clamps, the
-CamillaDSP renderer, the preset store — still only ever sees band gains, not
-vibe words.
+[CamillaDSP renderer](../reference/camilladsp-yaml-format), the
+[preset store](../architecture/daemon/preset-store) — still only ever sees
+band gains, not vibe words.
 
 ## The table: one vibe, several bands
 
@@ -78,8 +79,8 @@ is clamped and reported as a warning exactly like a manual edit would be
 [@vibes-ts]. See [Safety and headroom](safety-headroom) for what that clamp
 and the accompanying headroom verdict actually enforce. Applying vibes never
 advances the preset's `version` or `updatedAt` fields — that bookkeeping
-belongs to the daemon's preset store, not to the pure math in `vibes.ts`
-[@vibes-ts] [@vibes-test].
+belongs to the daemon's [preset store](../architecture/daemon/preset-store),
+not to the pure math in `vibes.ts` [@vibes-ts] [@vibes-test].
 
 ## Two implementations, one behavior
 

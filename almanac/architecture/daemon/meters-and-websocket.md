@@ -79,8 +79,10 @@ funnels both into the same broadcast path used for meter frames. It listens
 for `lifecycle`'s `'state'` and `'applied'` events and relays each payload
 as `{ type: 'state', ...payload }` or `{ type: 'applied', ...payload }`
 [@meters-src]. `Lifecycle` emits `'state'` whenever engagement status
-changes — including from its own watchdogs disengaging after a vanished
-device — and `'applied'` whenever a new preset takes over the live chain;
+changes — including from its own device watchdog disengaging after a
+vanished device, or its crash handler self-healing after CamillaDSP exits
+unexpectedly (see [Lifecycle](lifecycle)) — and `'applied'` whenever a new
+preset takes over the live chain;
 `packages/daemon/src/index.ts` wires the daemon's single `Lifecycle`
 instance into the broadcaster so these events reach the UI without the UI
 having to poll for them [@daemon-index].

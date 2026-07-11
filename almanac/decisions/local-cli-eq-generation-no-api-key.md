@@ -15,9 +15,10 @@ sources:
     note: Retired-format legacy wiki page; its frontmatter records ~15 dated SDK-vs-claude-p investigation sessions from 2026-06-16. Cited only for the synthesized non-determinism finding, not the individual sessions.
 ---
 
-Auto-EQ needs to author a genuinely track-specific parametric EQ curve for
-every new song, and it needs to do that without adding an Anthropic API key
-anywhere to the daemon's dependency graph. `packages/daemon/src/eqgen.ts`
+[Auto-EQ](../architecture/daemon/auto-eq) needs to author a genuinely
+track-specific parametric EQ curve for every new song, and it needs to do
+that without adding an Anthropic API key anywhere to the daemon's dependency
+graph. `packages/daemon/src/eqgen.ts`
 gets there by shelling out to the local `claude -p` CLI as a child process
 instead of calling a managed API, trading first-play latency and a
 dependency on an interactively-authenticated CLI for zero key-management
