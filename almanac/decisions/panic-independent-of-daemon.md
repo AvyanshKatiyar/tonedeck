@@ -53,24 +53,16 @@ The script's first step is a best-effort `POST` to the daemon's
 alive it gets a chance to handle the panic more precisely — but the script
 does not wait on or depend on that response succeeding [@panic-script]. Every
 step after that operates purely at the OS process and audio-device level,
-regardless of whether the daemon exists:
-
-- `pkill -x camilladsp` kills the DSP process directly. This is what actually
-  stops the silent BlackHole loop, independent of whatever the daemon thinks
-  its own state is [@panic-script].
-- The script resolves a real output device to restore, in priority order:
-  `lastRealOutput` parsed out of `~/.tonedeck/state.json` with a `python3`
-  one-liner that tolerates a missing or corrupt file, then a legacy
-  `~/camilladsp/last-real-output.txt` left over from the pre-ToneDeck Python
-  switcher, then a hardcoded `"External Headphones"` fallback
-  [@panic-script]. Whatever candidate that priority chain produces is then
-  checked against the real device list from `SwitchAudioSource -a -t
-  output`; if the candidate isn't actually present, the script falls back to
-  the first non-BlackHole line in that list rather than trying to switch to a
-  device that doesn't exist [@panic-script].
-- `state.json`'s `engaged` flag is cleared with an atomic temp-file-plus-rename
-  write, so the daemon (once it does come back) doesn't think ToneDeck still
-  owns the audio path [@panic-script].
+regardless of whether the daemon exists: it kills `camilladsp` directly with
+`pkill -x`, resolves and switches to a real output device through a priority
+chain of saved-state fallbacks, and clears the `engaged` flag in
+`state.json` with an atomic write so the daemon does not think ToneDeck
+still owns the audio path once it does come back [@panic-script]. The exact
+device-resolution priority chain and the full five-step sequence are
+catalogued in
+[Recover from an Audio Failure](../guides/recover-from-audio-failure); what
+matters for this decision is that none of those steps ask the daemon for
+anything.
 
 ## Consequences
 

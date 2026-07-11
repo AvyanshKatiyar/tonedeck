@@ -32,9 +32,10 @@ or workload [@cluster-ts] [@ingest-ytmusic].
 
 Building a tone-clustering corpus requires two things the ToneDeck daemon was
 never designed to do. First, ingesting the user's YouTube Music liked songs
-has no public API — the only path is Playwright driving a real headless
-browser against `music.youtube.com`, including an interactive Google login
-step the first time it runs [@ingest-ytmusic]. Second, turning a catalog of
+has no public API — the only path is Playwright driving a real, headed Brave
+browser against `music.youtube.com` (`headless: false`, so the user can
+complete an interactive Google login the first time it runs) [@ingest-ytmusic].
+Second, turning a catalog of
 hundreds of songs into individually-tuned EQ presets means calling the local
 Claude CLI hundreds of times in a batch that can run for hours. The daemon,
 by contrast, is an always-on `launchd` agent whose entire job is to keep

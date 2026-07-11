@@ -113,8 +113,11 @@ a Spotify album view does [@artist-section-tsx]. `AlbumDeck` itself is the
 album tile: artwork, a hover play button that applies the album (or its
 first song, via the same `primarySlug` fallback used by `Sidebar`) and puts
 it live, a hover edit pencil that opens the drawer, and a click on the
-cover that toggles the expanded track list one level up in
-`ArtistSection` [@album-deck-tsx]. The edit pencil only renders when the
+cover that calls `onToggle(deck.album)` [@album-deck-tsx]. `ArtistSection`
+itself holds no state — it receives `expandedAlbum` and `onToggle` as props
+and only compares `expandedAlbum` against each deck's album to decide which
+one is open [@artist-section-tsx]; the actual `expandedAlbum` state and its
+setter live two levels up, in `Shell` [@app-tsx]. The edit pencil only renders when the
 deck has an album-kind preset (`deck.albumSlug`) — a deck built entirely
 from track-kind presets with no containing album has nothing at the
 album level to edit, so it shows only the play button [@album-deck-tsx].
