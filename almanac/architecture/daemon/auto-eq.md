@@ -118,19 +118,25 @@ it reliable under `launchd`, where the daemon actually runs:
   contention was producing empty output [@eqgen-src].
 
 The default timeout is 90 seconds, enforced with a `SIGKILL` if exceeded
-[@eqgen-src]. The prompt asks for 3-6 bands, respecting the profile's declared
-gain/frequency/Q limits, and is written to explicitly discourage a generic
-result: it instructs the model to commit to a curve that fits *this specific
-recording's* mastering and genre, giving concrete examples (a dull mix should
-get real top-end air; a harsh modern master should get firm presence cuts)
-and states plainly that "two genuinely different-sounding songs MUST get
-genuinely different curves" [@eqgen-src]. `eqgen.ts`'s job stops at schema
-validity — `parsePreset` confirms the model's JSON parses into a well-formed
-preset — but it is not the safety authority. The generated preset is only
-ever actually stored through `store.createPreset(preset, { clamp: true })`
-[@autodj-src], so [PresetStore](preset-store)'s clamp/autoTrim/headroom gate
-is what actually enforces the house safety limits on model output, not
-`eqgen.ts` itself.
+[@eqgen-src]. The prompt asks for 3-6 bands and is written to explicitly
+discourage a generic result: it instructs the model to commit to a curve
+that fits *this specific recording's* mastering and genre, giving concrete
+examples (a dull mix should get real top-end air; a harsh modern master
+should get firm presence cuts) and states plainly that "two genuinely
+different-sounding songs MUST get genuinely different curves" [@eqgen-src].
+Only gain and preamp bounds in that prompt come from the profile
+(`profile.limits.bandGainDb`/`preampDb`); frequency and Q are hardcoded
+literals (`20-20000 Hz`, `0.3-5`) that happen to match the schema-wide
+`BandSchema` bounds rather than a per-profile limit — a separate prompt
+builder, `buildOptimizePrompt` (used by `/api/optimize-preamp`, see below),
+does pull `profile.limits.freqHz`/`q` for its bounds, so the two prompts are
+not symmetric in what they read from the profile [@eqgen-src]. `eqgen.ts`'s
+job stops at schema validity — `parsePreset` confirms the model's JSON
+parses into a well-formed preset — but it is not the safety authority. The
+generated preset is only ever actually stored through
+`store.createPreset(preset, { clamp: true })` [@autodj-src], so
+[PresetStore](preset-store)'s clamp/autoTrim/headroom gate is what actually
+enforces the house safety limits on model output, not `eqgen.ts` itself.
 
 ## Yielding to manual control
 

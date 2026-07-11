@@ -72,8 +72,8 @@ missing — it never overwrites an artwork choice that was already set
 are normalized: `fold` strips combining diacritics via Unicode NFD
 normalization so, for example, "Måneskin" matches "Maneskin" and "Beyoncé"
 matches "Beyonce," and `clean` additionally strips `(feat. ...)` parentheticals
-and trailing `- EP`/`- Single`/`- Remix`/`- Edit` suffixes so title variants
-compare cleanly [@artwork-route]. Album matches require the cleaned iTunes
+and trailing `- EP`/`- Single`/`- Remix`/`- Mixed`/`- Version`/`- Edit`
+suffixes so title variants compare cleanly [@artwork-route]. Album matches require the cleaned iTunes
 collection name to equal or contain the cleaned preset title, with artist
 name checked for a substring match in either direction; track matches accept
 an exact or containing title match, or — as a last resort — every word longer

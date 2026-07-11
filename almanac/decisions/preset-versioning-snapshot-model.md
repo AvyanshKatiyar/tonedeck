@@ -6,9 +6,6 @@ sources:
   - id: presets-store
     type: file
     path: packages/daemon/src/presets.ts
-  - id: presets-test
-    type: file
-    path: packages/daemon/test/presets.test.ts
 ---
 
 Presets in ToneDeck get tuned iteratively — through [vibes](../concepts/vibes), manual band tweaks, or requests like "optimize for loudness" — and the store needs a way to undo the last change or restore a preset's factory original without any risk of silently losing what was there before. The `PresetStore` (`packages/daemon/src/presets.ts`) answers this by snapshotting every outgoing version to disk before overwriting it, and by only ever moving a preset's version number forward, even when the "change" being made is itself a revert.
@@ -21,11 +18,7 @@ A [preset](../concepts/preset) is a JSON file with a `version` integer and a `pr
 
 ## Decision
 
-Before `updatePreset` writes a new version of a preset, it calls `_writeSnapshot(old)`, which serializes the preset being replaced to `<presetsDir>/.history/<slug>/v<N>.json`, where `N` is the version number the preset had *before* this update [@presets-store]. Only after that snapshot is written does the store bump `version` to `old.version + 1`, update `updatedAt`, and append a `{ at, change, reason }` entry to `provenance.history` [@presets-store]. Version numbers only ever move forward: nothing in `PresetStore` rewrites a version number that has already been assigned, and a fresh `createPreset` always starts a preset at `version: 1` [@presets-store].
-
-`revertPreset` supports three modes built on top of the same snapshot directory: a bare call restores the latest snapshot (undoing the last change), `{ toVersion: N }` restores a specific historical version by reading `v<N>.json` from the snapshot directory, and `{ original: true }` restores the `v1` snapshot or, if no `v1` snapshot exists — which happens for presets edited before snapshotting shipped — falls back to the factory JSON in the builtin presets directory [@presets-store]. Critically, a revert is not a rewind: it goes through the exact same write path as any other update. It snapshots the *current* preset (the one about to be replaced by the reverted values) via `_writeSnapshot(cur)`, then writes a new preset with `version: cur.version + 1` and a history entry reading `reverted to v<N>` (or `reverted to factory original`) [@presets-store]. A revert restores only the sound-affecting fields — `preamp`, `bands`, `intent`, and `notes` — while identity fields (`slug`, `title`, `artist`, `artwork`, `createdBy`, `createdAt`) are carried over unchanged from the preset currently on disk [@presets-store]. Reverting twice in a row therefore does not try to "undo the undo" by rewinding two versions; it moves forward through two more version numbers, each one snapshotted and logged in turn [@presets-store]. The test suite exercises exactly this contract, including reverting a version-1 preset with no history to its builtin factory JSON and reverting `--to` an arbitrary historical version [@presets-test].
-
-One asymmetry is deliberate: a revert runs safety clamping but skips `autoTrim`, so the restored values come back exactly as they were originally saved, even if that means a builtin preset lands back in headroom "warn" territory rather than being silently trimmed on the way back in [@presets-store].
+Before `updatePreset` writes a new version of a preset, `PresetStore` snapshots the outgoing version to `<presetsDir>/.history/<slug>/v<N>.json`, then bumps `version` forward and appends a `provenance.history` entry — nothing ever rewrites a version number that has already been assigned [@presets-store]. `revertPreset` is built on that same snapshot directory and, deliberately, the same write path as any other edit: reverting is not a rewind. It snapshots the *current* preset before overwriting it, restores only the sound-affecting fields (`preamp`, `bands`, `intent`, `notes`) from an old snapshot or the factory builtin, and lands the result at a *new*, higher version number with a `reverted to v<N>` history entry [@presets-store]. The three revert modes, the exact snapshot file format, and the deliberate `autoTrim`-skip on revert (so restored values come back exactly as they were originally saved, even into headroom "warn" territory) are documented in [The Preset Store](../architecture/daemon/preset-store); this page records only why that shape was chosen over a simpler rewind-in-place design.
 
 ## Consequences
 

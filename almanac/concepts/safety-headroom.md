@@ -56,39 +56,25 @@ tuning risks.
 
 ## Three verdicts, one hard ceiling
 
-`headroomVerdict` returns one of three verdicts [@safety-ts]:
-
-- **`ok`** — the predicted peak is at or under `clipHeadroomDb`; no trim
-  needed.
-- **`warn`** — the peak exceeds `clipHeadroomDb` but stays within the hard
-  ceiling below. The function computes the trim needed to reach
-  `clipHeadroomDb` (`maxBoostDb - clipHeadroomDb`), capped by how much preamp
-  room is actually available before the profile minimum, and reports it as
-  `suggestedPreampTrimDb` [@safety-ts]. When enough preamp room exists, that
-  trim brings the peak exactly back to `clipHeadroomDb`; when the preset's
-  preamp is already close to the profile minimum, the cap binds instead, and
-  the suggested trim only reduces the peak partway — it still exceeds
-  `clipHeadroomDb` afterward, just not by more than the 6 dB the `reject`
-  ceiling allows. Either way the warning explicitly says the suggestion is
-  "informational — playback is not blocked" [@safety-ts]. The exact cases are
-  worked out in
-  [the safety and headroom rules reference](../reference/safety-and-headroom-rules).
-- **`reject`** — reserved for the one case trimming cannot fix: even after
-  trimming the preamp all the way to the profile's minimum, the residual peak
-  would still sit more than 6 dB above `clipHeadroomDb`. This is the module's
-  one hard ceiling, and it exists because trimming the preamp lowers the
-  *whole* curve by the same amount — it cannot selectively flatten one
-  overloaded band, so if the band boosts alone are enormous, no amount of
-  preamp trim rescues the preset [@safety-ts].
-
-A test suite pins this boundary with stacked same-frequency bands at
-increasing counts, confirming exactly where `warn` turns into `reject`; the
-exact thresholds and worked numbers are in
+`headroomVerdict` returns one of three verdicts [@safety-ts]: **`ok`**, the
+predicted peak already fits under `clipHeadroomDb`; **`warn`**, the peak
+exceeds `clipHeadroomDb` but a preamp trim can bring it back down, at least
+partway, so the caller gets a suggested trim and an explicitly
+"informational — playback is not blocked" warning; and **`reject`**, reserved
+for the one case a preamp trim cannot fix at all. `reject` exists because
+trimming the preamp lowers the *whole* curve by the same amount — it cannot
+selectively flatten one overloaded band, so if the band boosts alone are
+enormous, no amount of preamp trim rescues the preset [@safety-ts]. The exact
+formulas for the trim suggestion and the reject threshold, and the test suite
+that pins the `warn`/`reject` boundary with stacked same-frequency bands, are
+in
 [the safety and headroom rules reference](../reference/safety-and-headroom-rules)
-[@safety-test]. `autoTrim` is the mechanical counterpart — it calls
-`headroomVerdict` and, if the verdict isn't already `ok`, applies the
-suggested preamp reduction and reports how much it trimmed; on an already-ok
-preset it is a no-op [@safety-ts].
+[@safety-test].
+
+`autoTrim` is the mechanical counterpart — it calls `headroomVerdict` and, if
+the verdict isn't already `ok`, applies the suggested preamp reduction and
+reports how much it trimmed; on an already-ok preset it is a no-op
+[@safety-ts].
 
 ## Why the shipped presets prove the philosophy works
 

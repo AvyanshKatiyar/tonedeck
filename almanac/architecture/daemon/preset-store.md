@@ -48,6 +48,17 @@ returned alongside the saved preset rather than a hard failure
 module's job is only to decide *when* those rules run and what to do with
 their verdict.
 
+All three checks are gated on `this.profiles.get(preset.profile)` actually
+resolving to a known profile — each one runs only `if (... && profile)`
+[@presets-src]. A preset whose `profile` field doesn't match any loaded
+profile id therefore skips clamping, auto-trim, and the headroom verdict
+entirely and still saves successfully with `verdict: 'ok'`, rather than
+erroring. This is different from how [Lifecycle](lifecycle) handles the same
+situation — `engage` and `applyPreset` throw a `LifecycleError('invalid',
+...)` for an unresolved profile instead of silently proceeding. A typo'd or
+stale profile id on `POST`/`PUT /api/presets` is the one way to get a preset
+past `_runSafety` with zero enforcement of the house limits.
+
 `createPreset` sets `version: 1` on every new preset [@presets-src].
 `updatePreset` is where the versioning model actually begins.
 
