@@ -18,9 +18,6 @@ sources:
   - id: index-src
     type: file
     path: packages/daemon/src/index.ts
-  - id: auto-eq-spec
-    type: file
-    path: docs/superpowers/specs/2026-06-13-tonedeck-auto-eq-deck-ui-design.md
 ---
 
 `AutoDJ` is the module that lets ToneDeck follow whatever is playing in
@@ -96,26 +93,17 @@ generate doesn't respawn a `claude` process on every single poll tick
 
 `generateTrackEq` in `eqgen.ts` is what actually calls the model: it spawns
 `claude -p --model sonnet` with the prompt on the command line, no API key
-involved — the reasoning behind generating locally through the CLI rather
-than an API key is recorded in
-[Local CLI EQ generation, no API key](../../decisions/local-cli-eq-generation-no-api-key).
-Three details in how that subprocess is spawned exist specifically to make
-it reliable under `launchd`, where the daemon actually runs:
-
-- `MAX_THINKING_TOKENS` is set to `'0'` in the child's environment
-  [@eqgen-src]. Without it, `claude -p` can spend roughly 140 seconds
-  thinking before responding, which blows past the generation timeout — a
-  gotcha documented in the Auto-EQ design spec rather than in a code comment
-  [@auto-eq-spec].
-- `PATH` is widened to include `~/.local/bin` (and `/opt/homebrew/bin`,
-  `/usr/local/bin`) ahead of whatever `PATH` the daemon inherited, because
-  `launchd` gives processes a minimal `PATH` that usually doesn't include
-  wherever the user's `claude` binary actually lives [@eqgen-src].
-- `stdin` is explicitly set to `'ignore'`. Left open, `claude -p` blocks
-  waiting for stdin input and eventually warns about receiving no data; under
-  concurrent batch generation (as used by the
-  [corpus and clustering pipeline](../corpus-and-clustering)) that
-  contention was producing empty output [@eqgen-src].
+involved [@eqgen-src]. Getting that subprocess to behave reliably from inside
+a `launchd`-managed daemon takes three deliberate hardening details — a forced
+`MAX_THINKING_TOKENS=0`, a widened `PATH` search, and `stdin` closed rather
+than inherited — which matter specifically here because AutoDJ hits this same
+code path on every poll-loop generation, and the
+[corpus and clustering pipeline](../corpus-and-clustering) hits it again under
+concurrent batch load. The exact mechanics of each detail, and the reasoning
+behind generating locally through the CLI rather than an API key, are recorded
+in
+[Local CLI EQ generation, no API key](../../decisions/local-cli-eq-generation-no-api-key)
+[@eqgen-src].
 
 The default timeout is 90 seconds, enforced with a `SIGKILL` if exceeded
 [@eqgen-src]. The prompt asks for 3-6 bands and is written to explicitly
