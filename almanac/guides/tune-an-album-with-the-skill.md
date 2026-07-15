@@ -66,8 +66,7 @@ without engaging ToneDeck on its own [@skill-md]. The worked example in the
 skill's reference docs shows this concretely for *Madvillainy*: bass and
 kick-body bands get modest boosts for the boom-bap low end, `LowMidClean` and
 `UpperMidTame` get small cuts to control sample mud and lo-fi edge, and a
-`+2 dB` house-default preamp is set, letting the daemon auto-trim if headroom
-requires it [@worked-examples].
+`0 dB` house-default preamp is set [@worked-examples].
 
 ## Step 4 — read the response and relay every warning
 
@@ -83,8 +82,8 @@ to stay clip-safe" — never to silence or fight them [@skill-md]. What
 
 `tonedeck status --json` confirms `activePreset` matches the slug just
 created or tweaked. The skill also watches `clippedSamples`: if that counter
-is climbing fast, it offers to cut the preamp by roughly 1 dB rather than
-waiting for the user to notice distortion [@skill-md].
+is climbing fast and preamp is already at 0 dB, it reduces the largest
+positive band gain rather than using negative preamp [@skill-md].
 
 ## Step 6 — ask, never declare
 

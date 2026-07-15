@@ -32,7 +32,7 @@ DSP is engaged, no Madvillainy preset exists. Design reasoning:
 - **UpperMidTame `−1.0`** — tame the lo-fi edge in the 3.2 kHz region.
 - **PresenceTame `−1.2`** — pull 5 kHz down; dusty samples get spitty up here.
 - **Air `+0.8`** — a touch of 10 kHz air to lift the haze without making it bright.
-- **preamp `2`** — house default; the engine will trim if it must.
+- **preamp `0`** — house default and non-negative floor.
 
 ```bash
 $ tonedeck create --from-json - --apply <<'JSON'
@@ -43,7 +43,7 @@ $ tonedeck create --from-json - --apply <<'JSON'
   "title": "Madvillainy",
   "artist": "Madvillain",
   "profile": "ft1pro",
-  "preamp": 2,
+  "preamp": 0,
   "bands": [
     { "id": "Bass",         "type": "lowshelf", "freq": 60,    "q": 0.7, "gain": 1.5 },
     { "id": "KickBody",     "type": "peaking",  "freq": 120,   "q": 0.9, "gain": 0.8 },
@@ -60,7 +60,6 @@ $ tonedeck create --from-json - --apply <<'JSON'
 }
 JSON
 created: madvillainy
-! Preamp auto-trimmed by 0.5 dB to reduce clipping risk
 verdict: ok
 ```
 
@@ -73,9 +72,8 @@ $ tonedeck status --json
 
 **Claude → User:** Built a Madvillainy tuning — gentle bass for the dusty loops,
 a small 250 Hz mud cut, and the 3–5 kHz edge pulled down so the samples don't
-spit, with a touch of air on top. One note: the engine auto-trimmed the volume by
-0.5 dB to stay clip-safe, so it's a hair quieter — nudge your system volume up if
-you want. **It's live now — how does it sound? Too dark, or about right?**
+spit, with a touch of air on top. **It's live now — how does it sound? Too dark,
+or about right?**
 
 ---
 

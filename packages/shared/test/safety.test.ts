@@ -41,13 +41,13 @@ describe('headroomVerdict + autoTrim', () => {
     expect(autoTrim(preset, profile).trimmedByDb).toBe(0)
   })
 
-  it('two stacked +6 bands warn (rescuable by preamp trim), not reject', () => {
+  it('two stacked +6 bands reject when the 0 dB floor cannot rescue them', () => {
     const preset = makeTemplatePreset({ preamp: 4.0 })
     preset.bands = [
       { id: 's1', type: 'peaking', freq: 1000, q: 2, gain: 6 },
       { id: 's2', type: 'peaking', freq: 1000, q: 2, gain: 6 },
     ]
-    expect(headroomVerdict(preset, profile).verdict).toBe('warn')
+    expect(headroomVerdict(preset, profile).verdict).toBe('reject')
   })
 
   it('four stacked +6 bands are absurd and rejected even at minimum preamp', () => {

@@ -66,14 +66,14 @@ tuned independently.
 The `limits` object is not documentation — it is read directly by
 `clampPreset` and `headroomVerdict` in `packages/shared/src/safety.ts` on
 every preset touch. FT1 Pro's limits are `bandGainDb: [-8, 6]`, `preampDb:
-[-6, 4]`, `q: [0.3, 5]`, `freqHz: [20, 20000]`, and `clipHeadroomDb: 3`
+[0, 4]`, `q: [0.3, 5]`, `freqHz: [20, 20000]`, and `clipHeadroomDb: 3`
 [@ft1pro-json]. `clampPreset` clamps every band's gain, Q, and frequency, and
 the overall preamp, to these ranges, emitting a warning for each value it has
 to move [@safety-ts]. `clipHeadroomDb` feeds a different check —
 `headroomVerdict` predicts the combined peak boost across all bands and
 compares it to `clipHeadroomDb` to decide whether the preset is safe to play
 as-is (see [Safety and headroom](safety-headroom) for the full verdict logic).
-`ft1pro.json`'s own `houseNotes` documents that its default preamp of +2 dB
+`ft1pro.json`'s own `houseNotes` documents that its default preamp is 0 dB
 and combined boosts of roughly +5 dB are intentional and tolerated with a
 warning, not a rejection — the profile itself records the house style that the
 safety module is built to accommodate [@ft1pro-json].

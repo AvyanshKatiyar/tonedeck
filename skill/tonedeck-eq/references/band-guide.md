@@ -10,7 +10,7 @@ designing a new preset from scratch or deciding which band a complaint maps to.
   you back and tells you (a warning you must relay). Hitting the clamp almost
   always means you reached for the wrong band.
 
-Hard limits for every band: **gain −8..+6 dB**, **Q 0.3..5**. Preamp **−6..+4 dB**.
+Hard limits for every band: **gain −8..+6 dB**, **Q 0.3..5**. Preamp **0..+4 dB**.
 
 ---
 
@@ -65,10 +65,10 @@ Hard limits for every band: **gain −8..+6 dB**, **Q 0.3..5**. Preamp **−6..+
 ## Preamp — overall headroom
 
 - **Layman:** the master volume *inside* the EQ. Boosting bands makes peaks louder; the preamp pulls the whole thing back down so it never clips.
-- **Engineer:** a single dB offset applied to the full curve. Hard limit −6 .. +4 dB.
-- **House default is +2 dB** and the tuning leans loud.
-- **The headroom rule (accept it):** when the predicted peak boost exceeds **+3 dB** over unity, the daemon **auto-trims the preamp** to claw it back and returns a warning. Do not fight this — relay it. If the user wants it louder afterward, raise the *system* volume, not `--no-auto-trim`.
-- **Combined boosts of ~+5 dB** are tolerated with a warning rather than rejected (the shipped builtins run this hot by design). A preset is only hard-rejected when the band boosts alone are absurd — i.e. even trimming the preamp to its minimum still leaves >+9 dB.
+- **Engineer:** a single dB offset applied to the full curve. Hard limit 0 .. +4 dB.
+- **House default is 0 dB.** Negative preamp is disabled everywhere.
+- **The headroom rule:** when the predicted peak boost exceeds **+3 dB** over unity, the daemon may auto-trim positive preamp toward 0 dB and returns a warning. It never lowers preamp below 0 dB. If preamp is already 0, reduce positive band gains to create headroom.
+- **Combined boosts up to the +9 dB hard ceiling** are tolerated with a warning. A preset is hard-rejected when the band boosts alone exceed that ceiling at the 0 dB floor.
 
 ---
 
@@ -81,13 +81,12 @@ Hard limits for every band: **gain −8..+6 dB**, **Q 0.3..5**. Preamp **−6..+
   (`UpperMidTame`, `PresenceTame`) are your primary harshness levers. Reach for
   them *before* touching the bass or air when something sounds aggressive,
   shouty, or sibilant.
-- **The house leans loud** (preamp +2). That is why the headroom auto-trim exists
-  and fires often. It is a feature, not an error — every trim is the engine
-  keeping you clip-safe.
+- **The house default is 0 dB.** Positive preamp remains available up to +4 dB,
+  and auto-trim can bring it back toward 0 when a curve needs headroom.
 - **Builtins ship "hot."** The 16 shipped presets sit at combined ~+5 dB as files.
   The very first time you `tweak` one, the daemon re-runs safety and may
-  auto-trim the preamp ~2 dB. Expect the loudness to drop a touch on that first
-  edit and tell the user why.
+  auto-trim the preamp toward 0 dB. Expect the loudness to drop a touch on that
+  first edit and tell the user why.
 
 ---
 

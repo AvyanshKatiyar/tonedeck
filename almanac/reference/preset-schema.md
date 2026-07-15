@@ -24,7 +24,7 @@ sources:
 | `artist` | string, optional | |
 | `album` | string, optional | |
 | `profile` | string | Id reference to a [Profile](profile-schema), e.g. `"ft1pro"` |
-| `preamp` | number, `-24..24` | Schema bound only — a profile's own `limits.preampDb` (e.g. `ft1pro`'s `[-6, 4]`) is tighter and enforced by `safety.ts`, not by this schema |
+| `preamp` | number, `-24..24` | Schema bound only — the store enforces a 0 dB floor and a profile's own `limits.preampDb` (e.g. `ft1pro`'s `[0, 4]`) supplies the tighter range |
 | `bands` | array of `Band`, min 1 item, ids must be unique | See `Band` shape below |
 | `intent` | string | Required human-readable rationale for the tuning, e.g. `"loud dense maximalism, heavy body, controlled upper mids"` for `mbdtf.json` [@mbdtf-json] |
 | `notes` | string, optional | |
@@ -100,6 +100,6 @@ The shipped builtin for Kanye West's *My Beautiful Dark Twisted Fantasy* is a co
 }
 ```
 
-`preamp: 2` sits inside `ft1pro`'s house `preampDb` range of `[-6, 4]`; `Bass` gets a `+2` dB lowshelf at 60 Hz for body, while `UpperMidTame` and `PresenceTame` cut 3200 Hz and 5000 Hz to control harshness — the two bands `ft1pro`'s `houseNotes` calls out as the primary harshness levers, described in [the profile schema reference](profile-schema) [@mbdtf-json]. `provenance.history` is empty and `version` is `1` because this preset has never been edited since it shipped [@mbdtf-json].
+`preamp: 2` sits inside `ft1pro`'s house `preampDb` range of `[0, 4]`; `Bass` gets a `+2` dB lowshelf at 60 Hz for body, while `UpperMidTame` and `PresenceTame` cut 3200 Hz and 5000 Hz to control harshness — the two bands `ft1pro`'s `houseNotes` calls out as the primary harshness levers, described in [the profile schema reference](profile-schema) [@mbdtf-json]. `provenance.history` is empty and `version` is `1` because this preset has never been edited since it shipped [@mbdtf-json].
 
 The generated JSON Schema for this Zod schema is available at runtime via `presetJsonSchema()`, exported for future MCP tool wiring [@preset-ts]; this page documents the same contract that function serializes, in prose form. The [preset store](../architecture/daemon/preset-store) is what actually calls `parsePreset()` on every write and turns a rejection into an HTTP `422`.

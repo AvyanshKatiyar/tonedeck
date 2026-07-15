@@ -48,14 +48,14 @@ The canonical Zod schema is in [[packages/shared/src/preset.ts]] alongside the P
 | PresenceTame | peaking | 5000 | 2.0 |
 | Air | highshelf | 10000 | 0.7 |
 
-**Limits:** band gain min −8 dB / max +6 dB, preamp min −6 dB / max +4 dB, clipHeadroomDb 3.
+**Limits:** band gain min −8 dB / max +6 dB, preamp min 0 dB / max +4 dB, clipHeadroomDb 3.
 
 **houseNotes** (verbatim from `profiles/ft1pro.json`, injected into every EqGen prompt):
 
-> House default preamp is +2 dB and the tuning leans loud; combined boosts of roughly +5 dB are tolerated with a warning rather than a rejection. The FT1 Pro planar driver takes the 60 Hz bass shelf cleanly without flab. The 3.2 kHz and 5 kHz peaking cuts are the primary harshness levers — reach for those before touching anything else.
+> House default preamp is 0 dB and preamp must stay between 0 and +4 dB; combined boosts of roughly +5 dB are tolerated with a warning rather than a rejection. The FT1 Pro planar driver takes the 60 Hz bass shelf cleanly without flab. The 3.2 kHz and 5 kHz peaking cuts are the primary harshness levers — reach for those before touching anything else.
 
 Key implications of these notes for EQ generation:
-- The default loudness posture is +2 dB preamp; generated presets should account for this when computing headroom.
+- The default loudness posture is 0 dB preamp; generated presets never request a negative value.
 - The safety system allows total boosts up to ~+5 dB before issuing a headroom warning (rather than rejecting outright).
 - The Bass band (60 Hz lowshelf) is a safe lift — the planar driver handles it without bass bloom.
 - UpperMidTame (3.2 kHz) and PresenceTame (5 kHz) are the first-reach harshness levers in the EqGen prompt and the [[claude-skill]] symptom map.

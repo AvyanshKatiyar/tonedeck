@@ -57,15 +57,15 @@ These are the tighter, per-device numbers referenced from [the preset schema ref
   ],
   "limits": {
     "bandGainDb": [-8, 6],
-    "preampDb": [-6, 4],
+    "preampDb": [0, 4],
     "q": [0.3, 5],
     "freqHz": [20, 20000],
     "clipHeadroomDb": 3
   },
-  "houseNotes": "House default preamp is +2 dB and the tuning leans loud; combined boosts of roughly +5 dB are tolerated with a warning rather than a rejection. The FT1 Pro planar driver takes the 60 Hz bass shelf cleanly without flab. The 3.2 kHz and 5 kHz peaking cuts are the primary harshness levers — reach for those before touching anything else."
+  "houseNotes": "House default preamp is 0 dB and preamp must stay between 0 and +4 dB; combined boosts of roughly +5 dB are tolerated with a warning rather than a rejection. The FT1 Pro planar driver takes the 60 Hz bass shelf cleanly without flab. The 3.2 kHz and 5 kHz peaking cuts are the primary harshness levers — reach for those before touching anything else."
 }
 ```
 
-The six-band template — `Bass` (lowshelf, 60 Hz, Q 0.7), `KickBody` (peaking, 120 Hz, Q 0.9), `LowMidClean` (peaking, 250 Hz, Q 1.0), `UpperMidTame` (peaking, 3200 Hz, Q 1.2), `PresenceTame` (peaking, 5000 Hz, Q 2.0), and `Air` (highshelf, 10000 Hz, Q 0.7), all at gain `0` — is the shape `tonedeck tweak` copies a band from when a named band does not yet exist on a preset, as described in [the CLI command reference](cli-commands) [@ft1pro-json]. `limits.bandGainDb` is `[-8, 6]`, `preampDb` is `[-6, 4]`, `q` is `[0.3, 5]`, `freqHz` is the full `[20, 20000]` audible range, and `clipHeadroomDb` is `3` [@ft1pro-json]. `houseNotes` is not decorative documentation — it is text passed directly into the generation prompt used by [Auto-EQ](../architecture/daemon/auto-eq), so it doubles as both a human-readable device note and part of the LLM-facing instructions for tuning new presets against this profile [@ft1pro-json].
+The six-band template — `Bass` (lowshelf, 60 Hz, Q 0.7), `KickBody` (peaking, 120 Hz, Q 0.9), `LowMidClean` (peaking, 250 Hz, Q 1.0), `UpperMidTame` (peaking, 3200 Hz, Q 1.2), `PresenceTame` (peaking, 5000 Hz, Q 2.0), and `Air` (highshelf, 10000 Hz, Q 0.7), all at gain `0` — is the shape `tonedeck tweak` copies a band from when a named band does not yet exist on a preset, as described in [the CLI command reference](cli-commands) [@ft1pro-json]. `limits.bandGainDb` is `[-8, 6]`, `preampDb` is `[0, 4]`, `q` is `[0.3, 5]`, `freqHz` is the full `[20, 20000]` audible range, and `clipHeadroomDb` is `3` [@ft1pro-json]. `houseNotes` is not decorative documentation — it is text passed directly into the generation prompt used by [Auto-EQ](../architecture/daemon/auto-eq), so it doubles as both a human-readable device note and part of the LLM-facing instructions for tuning new presets against this profile [@ft1pro-json].
 
 Building a new profile means filling in this same shape for a different headphone or output device; the process, including how to choose `bandTemplate` starting points and `limits`, is covered in [Add a headphone profile](../guides/add-a-headphone-profile).

@@ -10,7 +10,7 @@ import type { Preset } from '../types.js'
 
 export function BandTable() {
   const { state, actions } = useStore()
-  const { draft } = state
+  const { draft, profile } = state
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   if (!draft) return null
@@ -24,7 +24,10 @@ export function BandTable() {
   const setGain = (id: string, gain: number) => {
     push({ ...draft, bands: draft.bands.map((b) => (b.id === id ? { ...b, gain } : b)) })
   }
-  const setPreamp = (preamp: number) => push({ ...draft, preamp })
+  const preampMin = profile?.limits.preampDb[0] ?? 0
+  const preampMax = profile?.limits.preampDb[1] ?? 4
+  const setPreamp = (preamp: number) =>
+    push({ ...draft, preamp: Math.min(preampMax, Math.max(preampMin, preamp)) })
 
   return (
     <div className="bandtable">
@@ -61,6 +64,8 @@ export function BandTable() {
         Preamp dB
         <input
           type="number"
+          min={preampMin}
+          max={preampMax}
           step={0.5}
           value={draft.preamp}
           onChange={(e) => setPreamp(Number(e.target.value))}

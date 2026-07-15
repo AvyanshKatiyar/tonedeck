@@ -71,7 +71,7 @@ The skill defines an 8-step workflow [@skill-md]:
      "artist": "Artist Name",
      "profile": "ft1pro",
      "intent": "brief description of the tuning goal",
-     "preamp": -1,
+     "preamp": 0,
      "version": 1,
      "createdAt": "2026-06-17T00:00:00.000Z",
      "updatedAt": "2026-06-17T00:00:00.000Z",

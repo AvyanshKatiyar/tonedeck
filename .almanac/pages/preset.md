@@ -36,7 +36,7 @@ The canonical Zod schema lives in [[packages/shared/src/preset.ts]]. [@preset-ts
 
 **Sound**
 - `profile` — string id referencing a [[profile]] (e.g., `'ft1pro'`); all band limits come from the profile
-- `preamp` — overall gain offset in dB; schema sanity bounds are -24..24, but [[safety]] clamps to the tighter profile limits (-6..4 for ft1pro) before save
+- `preamp` — overall gain offset in dB; schema sanity bounds are -24..24, but the store enforces a non-negative floor and [[safety]] clamps to the tighter profile limits (0..4 for ft1pro) before save
 - `bands` — array of [[band]] objects; band ids must be unique within the array
 
 **Band fields** (each entry in `bands`):

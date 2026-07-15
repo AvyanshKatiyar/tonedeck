@@ -115,6 +115,12 @@ const presetsPlugin: FastifyPluginAsync<PresetsPluginOpts> = async (fastify, { s
     catch (e) { return reply.status(422).send({ error: (e as Error).message }) }
     const profile = store.getProfile(preset.profile)
     if (!profile) return reply.status(422).send({ error: 'unknown profile' })
+    const [preampMin, preampMax] = profile.limits.preampDb
+    if (body.targetPreamp < preampMin || body.targetPreamp > preampMax) {
+      return reply.status(422).send({
+        error: `targetPreamp must be between ${preampMin} and ${preampMax} dB`,
+      })
+    }
     try {
       const optimized = await optimizeForPreamp(preset, body.targetPreamp, profile)
       const { preset: safe } = clampPreset(optimized, profile)

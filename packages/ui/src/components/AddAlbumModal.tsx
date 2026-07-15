@@ -1,7 +1,7 @@
 /**
  * AddAlbumModal — search iTunes for an album OR a song (debounced 400ms), pick
  * a result, confirm an editable slug, and POST a starter preset built from the
- * profile's band template (flat gains, preamp 2). Songs become kind:"track"
+ * profile's band template (flat gains, preamp 0). Songs become kind:"track"
  * presets slugged `track-...`. On success the card appears and a toast nudges
  * the user to ask Claude Code to tune it.
  */
@@ -75,7 +75,7 @@ export function AddAlbumModal() {
       title,
       artist: selected.artistName,
       profile: state.profile.id,
-      preamp: 2,
+      preamp: 0,
       bands: state.profile.bandTemplate.map((b) => ({ ...b, gain: 0 })),
       intent: isSong
         ? `starter song preset (from ${selected.collectionName}) — ask Claude to tune it`

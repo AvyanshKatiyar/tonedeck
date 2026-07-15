@@ -39,7 +39,7 @@ activating a preset.
 top-level `preamp`, through `profile.limits` (`bandGainDb`, `q`, `freqHz`,
 `preampDb`), clamping any out-of-range value with `Math.min(max, Math.max(min,
 value))` [@safety-ts]. For the shipped `ft1pro` profile these limits are band
-gain −8..+6 dB, Q 0.3..5, freq 20..20000 Hz, and preamp −6..+4 dB
+gain −8..+6 dB, Q 0.3..5, freq 20..20000 Hz, and preamp 0..+4 dB
 [@ft1pro-profile]. Each clamp pushes a human-readable warning string, for
 example `Band "Bass" gain 9 dB clamped to 6 dB (limit -8..6 dB)` — the exact
 shape asserted by the test suite [@safety-test]. `clampPreset` returns a new
@@ -105,7 +105,7 @@ a warning string.
 
 The fixtures in `packages/shared/test/fixtures.ts` build presets against the
 real `ft1pro` profile loaded from `profiles/ft1pro.json`, so `clip = 3` and
-`preampDb = [-6, 4]` in every example below [@fixtures-ts] [@ft1pro-profile].
+`preampDb = [0, 4]` in every example below [@fixtures-ts] [@ft1pro-profile].
 
 - `make808Preset()` is an "808s"-style loud preset (preamp 2.0, six bands with
   a net-positive low end) whose predicted peak (`predictMaxBoostDb`) is
@@ -118,8 +118,8 @@ real `ft1pro` profile loaded from `profiles/ft1pro.json`, so `clip = 3` and
   the profile's band template with all gains at 0 — is `ok` with a trim of
   `0`, and `autoTrim` on it is a no-op (`trimmedByDb === 0`) [@safety-test].
 - Two stacked `+6 dB` peaking bands at the same frequency (1 kHz, Q 2) on a
-  preset with `preamp: 4.0` produce a `warn` verdict: the combined boost
-  exceeds the clip headroom, but preamp trim alone can rescue it
+  preset with `preamp: 4.0` produce a `reject` verdict: after trimming to the
+  0 dB floor, the stacked band boost still exceeds the +9 dB hard ceiling
   [@safety-test].
 - Four stacked `+6 dB` peaking bands at the same frequency, same preamp,
   produce a `reject` verdict: the band boosts alone are too large to fit even

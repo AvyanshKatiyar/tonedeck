@@ -4,7 +4,7 @@ import type { Profile } from '@tonedeck/shared'
 
 const profile: Profile = {
   id: 'ft1-pro', name: 'FT1 Pro', playbackDeviceName: 'FiiO', captureDeviceName: 'BlackHole 2ch',
-  bandTemplate: [], limits: { bandGainDb: [-12, 12], preampDb: [-12, 0], q: [0.3, 5], freqHz: [20, 20000], clipHeadroomDb: 1 },
+  bandTemplate: [], limits: { bandGainDb: [-12, 12], preampDb: [0, 4], q: [0.3, 5], freqHz: [20, 20000], clipHeadroomDb: 1 },
   houseNotes: 'neutral-warm',
 }
 const track = { state: 'playing' as const, trackId: 1, title: "Life's a Bitch", artist: 'Nas', album: 'Illmatic' }
@@ -16,12 +16,12 @@ const goodJson = JSON.stringify({
 
 describe('optimizeForPreamp', () => {
   const json = JSON.stringify({
-    preamp: -1, intent: 'optimized', notes: 'n',
+    preamp: 1, intent: 'optimized', notes: 'n',
     bands: [{ type: 'lowshelf', freq: 80, q: 0.7, gain: 1.5 }, { type: 'peaking', freq: 3000, q: 1, gain: -2 }],
   })
   const basePreset = {
     schemaVersion: 1, slug: 'x', kind: 'track', title: 'T', artist: 'A',
-    profile: 'ft1-pro', preamp: -3,
+    profile: 'ft1-pro', preamp: 0,
     bands: [{ id: 'b1', type: 'peaking', freq: 1000, q: 1, gain: -2 }],
     intent: 'orig',
     provenance: { createdBy: 'claude', history: [] },
@@ -32,8 +32,8 @@ describe('optimizeForPreamp', () => {
 
   it('returns a preset re-balanced for the target preamp', async () => {
     const exec = vi.fn().mockResolvedValue(json)
-    const p = await optimizeForPreamp(basePreset as any, -1, profile, { exec })
-    expect(p.preamp).toBe(-1)
+    const p = await optimizeForPreamp(basePreset as any, 1, profile, { exec })
+    expect(p.preamp).toBe(1)
     expect(p.bands).toHaveLength(2)
     expect(p.bands[0].id).toBe('b1')
     expect(p.slug).toBe('x')
@@ -41,7 +41,7 @@ describe('optimizeForPreamp', () => {
 
   it('throws EqGenError on non-JSON', async () => {
     await expect(
-      optimizeForPreamp(basePreset as any, -1, profile, { exec: vi.fn().mockResolvedValue('nope') })
+      optimizeForPreamp(basePreset as any, 1, profile, { exec: vi.fn().mockResolvedValue('nope') })
     ).rejects.toBeInstanceOf(EqGenError)
   })
 })
@@ -54,6 +54,7 @@ describe('generateTrackEq', () => {
     expect(p.kind).toBe('track')
     expect(p.album).toBe('Illmatic')
     expect(p.provenance.createdBy).toBe('claude')
+    expect(p.preamp).toBe(0)
     expect(p.bands).toHaveLength(2)
     expect(p.bands[0].id).toBeTruthy() // ids assigned
   })

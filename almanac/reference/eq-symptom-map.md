@@ -49,10 +49,10 @@ The hard limits in the table above are the same numbers as
 (`[0.3, 5]`) [@ft1pro-profile] [@band-guide] — the band-guide's "hard limit"
 language describes the exact clamp enforced in code, documented in
 [safety and headroom-verdict rules](safety-and-headroom-rules). The preamp
-itself has a hard limit of −6..+4 dB, again matching
+itself has a hard limit of 0..+4 dB, again matching
 `profile.limits.preampDb` [@ft1pro-profile] [@band-guide]; its house default
-is +2 dB, and the guide states that the FT1 Pro tuning "leans loud" by design
-[@band-guide]. `band-guide.md` frames the difference between the two ranges
+is 0 dB and negative preamp is disabled [@band-guide]. `band-guide.md` frames
+the difference between the two ranges
 as a diagnostic signal: the safe range is "where good-sounding music tuning
 lives," and hitting the hard limit "almost always means you reached for the
 wrong band" [@band-guide] — the clamp is a backstop, not a target.

@@ -11,6 +11,8 @@ files: [packages/daemon/src/presets.ts]
 
 On first run (empty presets directory), the store seeds from `presets/builtin/` by copying each JSON file into `~/.tonedeck/presets/`. On subsequent runs, it reads only from the user directory. Builtin files are never read again after the first seed — users can freely edit or delete the seeded copies.
 
+After load, `init()` migrates legacy `track` presets with negative preamp to 0 dB. Each migration snapshots the outgoing version, increments the live version, and appends a `migrated to non-negative preamp policy` history entry. Tracks already at 0 dB or above are untouched, so later startups are no-ops.
+
 ## Safety pipeline
 
 Every write (create and update) passes through `_runSafety(preset, profile)`:
@@ -20,6 +22,8 @@ clampPreset() → autoTrim() → headroomVerdict()
 ```
 
 If `headroomVerdict()` returns `'rejected'`, the store throws `StoreError` with code `'rejected'` and nothing is written to disk. If it returns `'warn'`, the trimmed preset is written and the warning is passed through to the caller. See [[safety]] for the full pipeline.
+
+`_runSafety()` enforces a 0 dB preamp floor before the optional profile clamp. The floor still applies when a caller disables clamping, while the `ft1pro` profile constrains adjustable preamp to 0..+4 dB.
 
 ## Versioning and history
 

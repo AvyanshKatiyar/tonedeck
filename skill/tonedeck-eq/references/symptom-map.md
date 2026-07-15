@@ -53,15 +53,13 @@ clamps beyond that); start at 1.
 
 ### "Too loud even at low volume" (the preamp)
 There is **no direct preamp knob via `tweak`** — `tweak` only moves bands and
-vibes. The daemon already auto-trims the preamp for clip safety, so persistent
-over-loudness means the **band boosts themselves are large**. Two honest options:
+vibes. Preamp cannot go below 0 dB, so persistent over-loudness means the
+**band boosts themselves are large** or the system volume is too high. Two honest options:
 
 - **Pull the biggest boosts down** (usually `Bass`) a step — this lowers the
   overall level: `tonedeck tweak <slug> --band Bass --gain <cur−1.5> --reason "too loud at low volume" --apply`.
-- **If they want the whole preset quieter without changing its shape,** recreate
-  it with a lower `preamp` (`tonedeck show <slug> --json` → edit `preamp` down →
-  `delete <slug> --yes` → `create --from-json -`). Tell them this resets history;
-  only do it if pulling bands down isn't enough.
+- **If they want the whole preset quieter without changing its shape,** lower
+  the system volume. ToneDeck deliberately will not use a negative preamp.
 
 ### "Sounds compressed / no dynamics / flat / lifeless"
 Say it plainly: **EQ cannot restore dynamics that were squashed in mastering.**

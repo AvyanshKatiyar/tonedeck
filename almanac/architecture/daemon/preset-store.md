@@ -30,6 +30,13 @@ happens once, on a genuinely fresh install — once the user directory has any
 preset in it, `init()` never touches the builtins directory again, so builtin
 presets a user has since edited or deleted are never silently restored.
 
+After presets and profiles load, `init()` migrates every legacy `track` preset
+whose preamp is below 0 dB to the new 0 dB floor. Each migrated track snapshots
+its outgoing version, increments its version, and records
+`migrated to non-negative preamp policy` in provenance history. Tracks already
+at 0 dB or above are untouched, so the migration is idempotent [@presets-src]
+[@presets-test].
+
 ## Creating and updating: the safety gate
 
 Both `createPreset` and `updatePreset` run every candidate preset through a
@@ -48,16 +55,23 @@ returned alongside the saved preset rather than a hard failure
 module's job is only to decide *when* those rules run and what to do with
 their verdict.
 
+Before the optional profile clamp, `_runSafety` unconditionally raises any
+negative preamp to 0 dB and emits a warning. This floor still applies when a
+caller passes `clamp: false` or uses an unknown profile id; `autoTrim` may
+reduce positive preamp toward the FT1 Pro profile's 0 dB minimum but cannot
+persist a negative value [@presets-src] [@presets-test].
+
 All three checks are gated on `this.profiles.get(preset.profile)` actually
 resolving to a known profile — each one runs only `if (... && profile)`
 [@presets-src]. A preset whose `profile` field doesn't match any loaded
-profile id therefore skips clamping, auto-trim, and the headroom verdict
-entirely and still saves successfully with `verdict: 'ok'`, rather than
+profile id therefore skips profile clamping, auto-trim, and the headroom verdict
+but still receives the unconditional 0 dB preamp floor. It otherwise saves
+successfully with `verdict: 'ok'`, rather than
 erroring. This is different from how [Lifecycle](lifecycle) handles the same
 situation — `engage` and `applyPreset` throw a `LifecycleError('invalid',
 ...)` for an unresolved profile instead of silently proceeding. A typo'd or
 stale profile id on `POST`/`PUT /api/presets` is the one way to get a preset
-past `_runSafety` with zero enforcement of the house limits.
+past `_runSafety` with no profile-specific enforcement beyond that floor.
 
 `createPreset` sets `version: 1` on every new preset [@presets-src].
 `updatePreset` is where the versioning model actually begins.

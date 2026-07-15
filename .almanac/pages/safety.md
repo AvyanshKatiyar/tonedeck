@@ -17,7 +17,7 @@ These three functions are exported from [[packages/shared/src/safety.ts]] and ca
 
 ## `clampPreset(preset, profile)`
 
-Clamps each band's `gain` to `[profile.limits.gain.min, profile.limits.gain.max]` and the preset's `preamp` to `[profile.limits.preamp.min, profile.limits.preamp.max]`. Returns a new preset object. For `ft1pro`: band gain min −8 dB / max +6 dB, preamp min −6 dB / max +4 dB.
+Clamps each band's `gain` to `[profile.limits.gain.min, profile.limits.gain.max]` and the preset's `preamp` to `[profile.limits.preamp.min, profile.limits.preamp.max]`. Returns a new preset object. For `ft1pro`: band gain min −8 dB / max +6 dB, preamp min 0 dB / max +4 dB.
 
 ## `predictMaxBoostDb(preset)`
 

@@ -23,8 +23,8 @@ ToneDeck's safety philosophy, stated directly in the header comment of
 [profile](profile)'s house limit, or that would clip when all its boosts add
 up, is never silently rejected outright — it is clamped or flagged with a
 specific, human-readable warning, and the caller decides what to do next. This
-matters because ToneDeck's shipped house style is deliberately loud: the FT1
-Pro profile's own `houseNotes` say a +2 dB default preamp and combined boosts
+matters because ToneDeck permits intentionally boosted curves: the FT1 Pro
+profile's own `houseNotes` say a 0 dB default preamp and combined boosts
 around +5 dB are expected and "tolerated with a warning rather than a
 rejection" [@ft1pro-json]. A safety module that hard-rejected anything over
 theoretical headroom would reject the house sound it is supposed to protect.
