@@ -137,12 +137,13 @@ Every row in this table is governed by three rules stated at the top of
 `symptom-map.md` documents three situations where the honest answer is not a
 simple band lookup [@symptom-map]:
 
-- **Global loudness has no direct knob.** `tweak` only moves bands and vibes;
-  there is no preamp flag. If a preset is too loud even at low system volume,
-  the skill either pulls down the largest boost (usually `Bass`) or, if the
-  listener wants the whole preset quieter without changing its shape,
-  recreates the preset with a lower `preamp` value — which resets its
-  version history, so it is offered only when trimming bands is not enough.
+- **Global loudness has no direct knob, and preamp cannot go negative.**
+  `tweak` only moves bands and vibes; there is no preamp flag, and ToneDeck
+  will not apply a preamp below 0 dB. If a preset is too loud even at low
+  system volume, the honest options are to pull down the largest boost
+  (usually `Bass`) a step, or, if the listener wants the whole preset quieter
+  without changing its shape, to lower the system volume instead — there is
+  no preset-side escape hatch below the 0 dB floor.
 - **"Compressed / no dynamics / flat / lifeless" is honestly unfixable by
   EQ.** The guide states plainly that EQ cannot restore dynamic range lost in
   mastering; there is no band that adds it back. The only offered response is

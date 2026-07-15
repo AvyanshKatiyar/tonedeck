@@ -83,9 +83,11 @@ Every create/update runs through `PresetStore`'s `_runSafety`, which clamps out-
 | Route | Query/params | Success | Failure |
 |---|---|---|---|
 | `GET /api/artwork/search` | `?term=&entity=` | `200 { results }` | `400` missing `term` \| `502` iTunes failure |
-| `GET /api/artwork/:slug` | — | `image/jpeg` binary | `404` \| `502` |
+| `GET /api/artwork/:slug` | — | `image/jpeg` binary | `404` \| `502`* |
 
 `GET /api/artwork/:slug` resolves a cover in a fixed order: an already-cached file on disk is served immediately; otherwise the preset's own `artwork.url` is used if set; otherwise the daemon performs a live iTunes lookup from the preset's artist and title [@artwork-routes]. Whichever URL is found is fetched and cached to disk, and — if the match came from a live iTunes lookup rather than an existing `artwork.url` — persisted back onto the preset via `store.attachArtwork`, so the resolution becomes permanent and does not repeat on the next request [@artwork-routes]. Concurrent requests for the same uncached slug share a single in-flight resolution via a `Map<string, Promise>` keyed by slug, so a burst of UI requests for one album cover triggers only one iTunes lookup [@artwork-routes]. `entity` defaults to `'album'` unless the query string is exactly `'song'` [@artwork-routes]. The full resolution and caching flow is covered in [Artwork resolution](../architecture/daemon/artwork-resolution).
+
+\* The route's own `try/catch` still maps a thrown `ArtworkError` to `502`, but every failure inside `resolveArtwork` — a failed iTunes search or a failed download — is caught internally and turned into a `null` result instead of a re-thrown error, so in the current implementation this route can only ever answer `200`, `404`, or an uncaught `500` [@artwork-routes]. `502` is live code but currently unreachable through this route; see the `art` command note below for the CLI-visible consequence.
 
 ## Clusters — `packages/daemon/src/routes/clusters.ts`
 

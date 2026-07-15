@@ -110,6 +110,7 @@ system in the abstract, start from the task:
 - **Tune an album by talking to Claude Code** — [Tune an album with the skill](guides/tune-an-album-with-the-skill).
 - **Add support for a different pair of headphones** — [Add a headphone profile](guides/add-a-headphone-profile).
 - **Build or extend a tone corpus** — [Build a tone corpus](guides/build-a-tone-corpus).
+- **Fix missing or wrong album art** — [Backfill album artwork](guides/backfill-album-artwork).
 - **Verify a build before trusting it** — [Verify a build with smoke tests](guides/verify-a-build-with-smoke-tests).
 
 ## Decisions and reference
