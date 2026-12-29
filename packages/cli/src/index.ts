@@ -169,7 +169,7 @@ program
   .description('Create a preset from JSON file or stdin')
   .requiredOption('--from-json <file>', 'JSON file path or "-" for stdin')
   .option('--no-clamp', 'Do not clamp gain values to profile limits')
-  .option('--no-auto-trim', 'Do not auto-trim silent bands')
+  .option('--no-auto-trim', 'Save the preamp as written (playback is still trimmed to 0 dB peak)')
   .option('--apply', 'Apply (without engage) after creating')
   .action((cmdOpts: { fromJson: string; clamp: boolean; autoTrim: boolean; apply: boolean }) =>
     wrap(isJson, () =>

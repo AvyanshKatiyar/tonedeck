@@ -130,11 +130,6 @@ export class PresetStore {
           }
         }),
     )
-
-    // v0.2 policy migration: preamp is never allowed below 0 dB. Existing
-    // albums already ship above 0; migrate only legacy track presets as the
-    // user library can contain generated tracks with negative preamp values.
-    await this._migrateNegativeTrackPreamps()
   }
 
   // ── Reads ──────────────────────────────────────────────────────────────────
@@ -341,8 +336,8 @@ export class PresetStore {
       notes: source.notes,
     }
 
-    // Clamp only — NO autoTrim: a revert must restore values exactly (builtins
-    // are grandfathered into 'warn' territory by design).
+    // Clamp only — NO autoTrim: a revert must restore values exactly. The
+    // lifecycle still trims what it sends to CamillaDSP.
     const { preset: safe, warnings, verdict } = this._runSafety(restored, { clamp: true, autoTrim: false })
 
     await this._writeSnapshot(cur)
@@ -385,13 +380,6 @@ export class PresetStore {
     const warnings: string[] = []
     const profile = this.profiles.get(preset.profile)
 
-    // The non-negative floor is an invariant, even when callers explicitly
-    // disable the optional profile clamp via `clamp: false`.
-    if (preset.preamp < 0) {
-      warnings.push(`Preamp ${preset.preamp} dB raised to 0 dB (negative preamp is disabled)`)
-      preset = { ...preset, preamp: 0 }
-    }
-
     if (clamp && profile) {
       const r = clampPreset(preset, profile)
       preset = r.preset
@@ -423,41 +411,6 @@ export class PresetStore {
     }
 
     return { preset, warnings, verdict }
-  }
-
-  /**
-   * Upgrade legacy track presets with negative preamp to the 0 dB floor.
-   * The outgoing state is snapshotted and the migration is recorded like any
-   * other sound change. Presets already at 0 dB or above are untouched, which
-   * makes the migration safe to run on every startup.
-   */
-  private async _migrateNegativeTrackPreamps(): Promise<void> {
-    for (const preset of this.presets.values()) {
-      if (preset.kind !== 'track' || preset.preamp >= 0) continue
-
-      await this._writeSnapshot(preset)
-      const now = new Date().toISOString()
-      const migrated: Preset = {
-        ...preset,
-        preamp: 0,
-        version: preset.version + 1,
-        updatedAt: now,
-        provenance: {
-          ...preset.provenance,
-          history: [
-            ...preset.provenance.history,
-            {
-              at: now,
-              change: `preamp ${preset.preamp}→0 dB`,
-              reason: 'migrated to non-negative preamp policy',
-            },
-          ],
-        },
-      }
-
-      await this._writePreset(migrated)
-      this.presets.set(migrated.slug, migrated)
-    }
   }
 
   private async _reloadPresets(): Promise<void> {

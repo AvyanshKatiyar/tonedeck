@@ -68,44 +68,13 @@ describe('init + seeding', () => {
     expect(store2.count).toBe(16)
   })
 
-  it('migrates negative track preamps to 0 dB once with history', async () => {
-    const legacy = makePreset({
-      slug: 'legacy-track',
-      kind: 'track',
-      title: 'Legacy Track',
-      preamp: -2,
-    })
-    await writeFile(
-      join(tmpDir, 'presets', 'legacy-track.json'),
-      JSON.stringify(legacy, null, 2) + '\n',
-    )
-
-    const store2 = new PresetStore({
-      presetsDir: join(tmpDir, 'presets'),
-      profilesDir: PROFILES_DIR,
-      builtinPresetsDir: BUILTIN_PRESETS_DIR,
-    })
-    await store2.init()
-
-    const migrated = store2.getPreset('legacy-track')!
-    expect(migrated.preamp).toBe(0)
-    expect(migrated.version).toBe(2)
-    expect(migrated.provenance.history.at(-1)).toMatchObject({
-      change: 'preamp -2→0 dB',
-      reason: 'migrated to non-negative preamp policy',
-    })
-    const snapshot = JSON.parse(
-      await readFile(join(tmpDir, 'presets', '.history', 'legacy-track', 'v1.json'), 'utf-8'),
-    )
-    expect(snapshot.preamp).toBe(-2)
-
-    const store3 = new PresetStore({
-      presetsDir: join(tmpDir, 'presets'),
-      profilesDir: PROFILES_DIR,
-      builtinPresetsDir: BUILTIN_PRESETS_DIR,
-    })
-    await store3.init()
-    expect(store3.getPreset('legacy-track')!.version).toBe(2)
+  it('leaves a stored negative track preamp alone on init', async () => {
+    const file = join(tmpDir, 'presets', 'quiet-track.json')
+    const raw = JSON.stringify(makePreset({ slug: 'quiet-track', kind: 'track', preamp: -2 }))
+    await writeFile(file, raw)
+    await store.init()
+    expect(store.getPreset('quiet-track')!.preamp).toBe(-2)
+    expect(await readFile(file, 'utf-8')).toBe(raw)
   })
 
   it('listPresets returns summaries sorted by title (locale order)', () => {
@@ -196,7 +165,7 @@ describe('createPreset', () => {
   })
 
   it('surfaces autoTrim warning when preamp needs trimming', async () => {
-    // preamp=4 (max), Bass gain=4 → combined boost exceeds clipHeadroomDb=3.
+    // preamp=4 (max), Bass gain=4 → combined boost exceeds clipHeadroomDb=0.
     const { warnings } = await store.createPreset(
       makePreset({
         slug: 'trim-test',
@@ -208,18 +177,19 @@ describe('createPreset', () => {
     expect(warnings.some((w) => w.includes('auto-trimmed'))).toBe(true)
   })
 
-  it('enforces the 0 dB preamp floor even when profile clamping is disabled', async () => {
-    const { preset, warnings } = await store.createPreset(
-      makePreset({ slug: 'negative-preamp', kind: 'track', preamp: -3 }),
-      { clamp: false, autoTrim: false },
-    )
-    expect(preset.preamp).toBe(0)
-    expect(warnings.some((w) => w.includes('negative preamp is disabled'))).toBe(true)
+  it('auto-trims a boosted preset below 0 dB preamp; autoTrim:false stores it as written', async () => {
+    const boosted = { preamp: 0, bands: [{ id: 'Bass', type: 'lowshelf', freq: 60, q: 0.7, gain: 4 }] }
+    const trimmed = await store.createPreset(makePreset({ slug: 'trimmed', ...boosted }))
+    expect(trimmed.preset.preamp).toBeCloseTo(-3.94, 2)
+    expect(trimmed.verdict).toBe('ok')
+    const raw = await store.createPreset(makePreset({ slug: 'raw', ...boosted }), { autoTrim: false })
+    expect(raw.preset.preamp).toBe(0)
+    expect(raw.verdict).toBe('warn')
   })
 
   it('throws StoreError("rejected") for absurd gains when clamp:false', async () => {
-    // One band at +20 dB, preamp at the 0 dB floor → there is no available
-    // preamp trim, so the residual exceeds clipHeadroomDb(3) + 6.
+    // One band at +20 dB: the full 8 dB of preamp trim still leaves +12 dB,
+    // above clipHeadroomDb(0) + 6.
     const absurd = makePreset({
       slug: 'absurd',
       preamp: 0,

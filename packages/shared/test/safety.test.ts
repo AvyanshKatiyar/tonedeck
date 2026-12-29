@@ -25,27 +25,30 @@ describe('headroomVerdict + autoTrim', () => {
     const preset = make808Preset()
     const v = headroomVerdict(preset, profile)
     expect(v.verdict).toBe('warn')
-    expect(v.suggestedPreampTrimDb).toBeCloseTo(v.maxBoostDb - 3, 5)
+    expect(v.suggestedPreampTrimDb).toBeCloseTo(v.maxBoostDb, 5)
     expect(v.warnings.length).toBeGreaterThan(0)
 
     const { preset: trimmed, trimmedByDb } = autoTrim(preset, profile)
     expect(trimmedByDb).toBeCloseTo(v.suggestedPreampTrimDb, 5)
+    expect(trimmed.preamp).toBeLessThan(0)
+    expect(predictMaxBoostDb(trimmed)).toBeLessThanOrEqual(1e-9)
     expect(headroomVerdict(trimmed, profile).verdict).toBe('ok')
   })
 
   it('a flat-ish preset within headroom is ok and autoTrim is a no-op', () => {
-    const preset = makeTemplatePreset({ preamp: 1.0 })
+    const preset = makeTemplatePreset({ preamp: 0 })
     const v = headroomVerdict(preset, profile)
     expect(v.verdict).toBe('ok')
     expect(v.suggestedPreampTrimDb).toBe(0)
     expect(autoTrim(preset, profile).trimmedByDb).toBe(0)
   })
 
-  it('two stacked +6 bands reject when the 0 dB floor cannot rescue them', () => {
+  it('three stacked +6 bands reject when the preamp minimum cannot rescue them', () => {
     const preset = makeTemplatePreset({ preamp: 4.0 })
     preset.bands = [
       { id: 's1', type: 'peaking', freq: 1000, q: 2, gain: 6 },
       { id: 's2', type: 'peaking', freq: 1000, q: 2, gain: 6 },
+      { id: 's3', type: 'peaking', freq: 1000, q: 2, gain: 6 },
     ]
     expect(headroomVerdict(preset, profile).verdict).toBe('reject')
   })

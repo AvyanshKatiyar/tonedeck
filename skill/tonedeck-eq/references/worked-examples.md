@@ -32,7 +32,7 @@ DSP is engaged, no Madvillainy preset exists. Design reasoning:
 - **UpperMidTame `−1.0`** — tame the lo-fi edge in the 3.2 kHz region.
 - **PresenceTame `−1.2`** — pull 5 kHz down; dusty samples get spitty up here.
 - **Air `+0.8`** — a touch of 10 kHz air to lift the haze without making it bright.
-- **preamp `0`** — house default and non-negative floor.
+- **preamp `0`** — auto-trim lowers it to make room for the boosts.
 
 ```bash
 $ tonedeck create --from-json - --apply <<'JSON'
@@ -60,6 +60,7 @@ $ tonedeck create --from-json - --apply <<'JSON'
 }
 JSON
 created: madvillainy
+! Preamp auto-trimmed by 1.5 dB to reduce clipping risk
 verdict: ok
 ```
 
@@ -72,7 +73,8 @@ $ tonedeck status --json
 
 **Claude → User:** Built a Madvillainy tuning — gentle bass for the dusty loops,
 a small 250 Hz mud cut, and the 3–5 kHz edge pulled down so the samples don't
-spit, with a touch of air on top. **It's live now — how does it sound? Too dark,
+spit, with a touch of air on top. The engine lowered the preamp 1.5 dB so the bass
+lift can't clip. **It's live now — how does it sound? Too dark,
 or about right?**
 
 ---
@@ -97,13 +99,13 @@ small step down to `−3.2` (a 1.2 dB move — `--gain` is absolute, so current 
 ```bash
 $ tonedeck tweak donda --band UpperMidTame --gain -3.2 --reason "donda sounds harsh tonight" --apply
 change: band UpperMidTame gain -2→-3.2
-! Preamp auto-trimmed by 2.0 dB to reduce clipping risk
+! Preamp auto-trimmed by 5.0 dB to reduce clipping risk
 verdict: ok
 ```
 
 **Claude → User:** Pulled the 3 kHz bite down a step. Heads up: this was the first
-edit to Donda, so the engine re-checked headroom and auto-trimmed the preamp 2 dB
-— it'll sound a touch quieter; that's the clip-safety net, not a mistake.
+edit to Donda, so the engine saved a preamp 5 dB lower to stop clipping — playback
+was already trimmed that way, so it shouldn't sound quieter.
 **Is the harshness gone, or is it still a bit sharp?**
 
 **User:** better but still a little sharp on the cymbals
@@ -137,7 +139,7 @@ $ tonedeck status --json
 {"engaged":true,"activePreset":"madvillainy", ... }
 
 $ tonedeck tweak madvillainy --vibe warmth=1 --reason "make it warmer" --apply --json
-{"preset":{ ... "bands":[{"id":"Bass", ... "gain":2.1}, {"id":"KickBody", ... "gain":1.2}, {"id":"LowMidClean", ... "gain":-0.2}, ... {"id":"Air", ... "gain":0.5}], "preamp":0.9 ... }, "warnings":["Preamp auto-trimmed by 0.6 dB to reduce clipping risk"], "verdict":"ok"}
+{"preset":{ ... "bands":[{"id":"Bass", ... "gain":2.1}, {"id":"KickBody", ... "gain":1.2}, {"id":"LowMidClean", ... "gain":-0.2}, ... {"id":"Air", ... "gain":0.5}], "preamp":-2.1 ... }, "warnings":["Preamp auto-trimmed by 0.6 dB to reduce clipping risk"], "verdict":"ok"}
 ```
 
 The `warmth` vibe lifted the lows (Bass → 2.1, KickBody → 1.2), eased the low-mid

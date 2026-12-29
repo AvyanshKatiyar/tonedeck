@@ -296,14 +296,14 @@ describe('POST /api/optimize-preamp', () => {
     expect(typeof res.json().error).toBe('string')
   })
 
-  it('rejects a negative target preamp', async () => {
+  it('rejects a target preamp below the profile minimum', async () => {
     const res = await server.inject({
       method: 'POST',
       url: '/api/optimize-preamp',
-      payload: { preset: presetBody(), targetPreamp: -0.5 },
+      payload: { preset: presetBody(), targetPreamp: -8.5 },
     })
     expect(res.statusCode).toBe(422)
-    expect(res.json().error).toBe('targetPreamp must be between 0 and 4 dB')
+    expect(res.json().error).toBe('targetPreamp must be between -8 and 4 dB')
   })
 })
 

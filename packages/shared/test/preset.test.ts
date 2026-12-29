@@ -52,7 +52,7 @@ describe('profile schema', () => {
     expect(profile.playbackDeviceName).toBe('External Headphones')
     expect(profile.captureDeviceName).toBe('BlackHole 2ch')
     expect(profile.bandTemplate.length).toBe(6)
-    expect(profile.limits.clipHeadroomDb).toBe(3)
+    expect(profile.limits.clipHeadroomDb).toBe(0)
   })
 
   it('defaults captureDeviceName when omitted', () => {

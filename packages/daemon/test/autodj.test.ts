@@ -19,6 +19,7 @@ const tracks = {
 }
 const store = (slugs: string[]) => ({
   getPreset: (s: string) => (slugs.includes(s) ? { slug: s } : undefined),
+  allPresets: () => [],
   createPreset: vi.fn(async (p: any) => ({ preset: p, warnings: [], verdict: 'ok' })),
 })
 
@@ -120,5 +121,109 @@ describe('AutoDJ', () => {
     await dj.tick(2000); await dj.tick(2000)
     expect(gen).toHaveBeenCalledTimes(1)
     expect(lc.applied).toContain('nas-illmatic')
+  })
+})
+
+const meta = (slug: string, kind: 'album' | 'track', artist: string, title: string) =>
+  ({ slug, kind, artist, title, updatedAt: '2026-01-01T00:00:00.000Z' })
+const metaStore = (presets: ReturnType<typeof meta>[]) => ({
+  ...store(presets.map((p) => p.slug)),
+  allPresets: () => presets,
+})
+
+describe('AutoDJ old-form slugs', () => {
+  it('matches by stored metadata, track before album', async () => {
+    const album = meta('illmatic', 'album', 'Nas', 'Illmatic')
+    for (const [presets, want] of [
+      [[album], 'illmatic'],
+      [[album, meta('track-ny-state', 'track', 'Nas', 'NY State')], 'track-ny-state'],
+    ] as const) {
+      const lc = fakeLifecycle()
+      const gen = vi.fn()
+      const dj = new AutoDJ({ lifecycle: lc as any, store: metaStore([...presets]) as any, nowPlaying: async () => tracks.ny, generate: gen, debounceMs: 0 })
+      dj.arm(); await dj.tick(); await dj.tick()
+      expect(lc.applied).toEqual([want])
+      expect(gen).not.toHaveBeenCalled()
+    }
+  })
+})
+
+/** Starts a generation and runs `during` before it resolves. */
+async function generateWhile(during: (dj: AutoDJ, lc: ReturnType<typeof fakeLifecycle>, setTrack: (t: typeof tracks.ny) => void) => unknown) {
+  const lc = fakeLifecycle()
+  const st = store([])
+  let current = tracks.ny
+  let finish!: (p: unknown) => void
+  const gen = vi.fn(() => new Promise((r) => { finish = r }))
+  const dj = new AutoDJ({ lifecycle: lc as any, store: st as any, nowPlaying: async () => current, generate: gen as any, debounceMs: 0 })
+  dj.arm(); await dj.tick()
+  const running = dj.tick()
+  await vi.waitFor(() => expect(gen).toHaveBeenCalled())
+  await during(dj, lc, (t) => { current = t })
+  finish({ slug: 'nas-ny-state' })
+  await running
+  return { dj, lc, st }
+}
+
+describe('AutoDJ stale apply', () => {
+  it.each([
+    ['auto turned off', (dj: AutoDJ) => dj.disarm()],
+    ['track changed', (_d: AutoDJ, _l: unknown, set: (t: typeof tracks.ny) => void) => set(tracks.life)],
+  ])('saves but does not apply when %s', async (_n, during) => {
+    const { lc, st } = await generateWhile(during as any)
+    expect(st.createPreset).toHaveBeenCalledOnce()
+    expect(lc.applied).toEqual([])
+  })
+
+  it('never overrides a manual apply, even on the next tick', async () => {
+    const { dj, lc, st } = await generateWhile((_d, l) => l.applyPreset('user-pick'))
+    st.getPreset = () => ({ slug: 'nas-ny-state' }) // generated preset now exists
+    await dj.tick(); await dj.tick()
+    expect(lc.applied).toEqual(['user-pick'])
+  })
+})
+
+describe('AutoDJ tickNow', () => {
+  const make = (mode: 'off' | 'armed', generate: any = vi.fn(), slugs = ['nas-ny-state']) => {
+    const lc = fakeLifecycle()
+    const dj = new AutoDJ({ lifecycle: lc as any, store: store(slugs) as any, nowPlaying: async () => tracks.ny, generate })
+    if (mode === 'armed') dj.arm()
+    return { dj, lc }
+  }
+
+  it('applies at once with auto off, and leaves it off', async () => {
+    const { dj, lc } = make('off')
+    expect(await dj.tickNow()).toMatchObject({ action: 'applied', preset: 'nas-ny-state' })
+    expect(lc.applied).toEqual(['nas-ny-state'])
+    expect(dj.mode).toBe('off')
+  })
+
+  it('answers "generating" without waiting for the model', async () => {
+    const { dj } = make('armed', () => new Promise(() => {}), [])
+    expect(await dj.tickNow()).toMatchObject({ action: 'generating' })
+    expect(await dj.tickNow()).toMatchObject({ action: 'generating' })
+  })
+})
+
+describe('AutoDJ hand-tuned preference', () => {
+  const preset = (slug: string, createdBy: string, gain: number, changes: string[] = []) => ({
+    ...meta(slug, 'track', 'Nas', 'NY State'),
+    bands: [{ id: 'Bass', gain }],
+    provenance: { createdBy, history: changes.map((change) => ({ change, reason: 'x' })) },
+  })
+  const machine = preset('nas-ny-state', 'claude', 2, ['artwork set to Illmatic'])
+
+  it.each([
+    ['a user-tuned twin', preset('track-ny-state', 'user', 3), 'track-ny-state'],
+    ['a machine twin the owner edited', preset('track-ny-state', 'claude', 3, ['band Bass gain 2→3']), 'track-ny-state'],
+    ['a machine twin', preset('track-ny-state', 'claude', 3), 'nas-ny-state'],
+    ['a flat user starter', preset('track-ny-state', 'user', 0), 'nas-ny-state'],
+  ])('with %s applies the right one', async (_n, twin, want) => {
+    const lc = fakeLifecycle()
+    const all = [machine, twin]
+    const st = { ...metaStore(all), getPreset: (s: string) => all.find((p) => p.slug === s) }
+    const dj = new AutoDJ({ lifecycle: lc as any, store: st as any, nowPlaying: async () => tracks.ny, generate: vi.fn(), debounceMs: 0 })
+    dj.arm(); await dj.tick(); await dj.tick()
+    expect(lc.applied).toEqual([want])
   })
 })

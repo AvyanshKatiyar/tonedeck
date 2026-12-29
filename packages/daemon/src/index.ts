@@ -66,6 +66,14 @@ export interface ToneDeckServer {
   autoTimer: ReturnType<typeof setInterval> | null
 }
 
+function isLoopbackUrl(url: string): boolean {
+  try {
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)
+  } catch {
+    return false
+  }
+}
+
 export async function buildServer(opts: BuildServerOpts = {}) {
   const { dataDir = join(homedir(), '.tonedeck'), paths = {}, _store, _artwork } = opts
 
@@ -80,6 +88,15 @@ export async function buildServer(opts: BuildServerOpts = {}) {
   if (!_store) await store.init()
 
   const server = Fastify({ logger: false })
+
+  // Any web page can reach 127.0.0.1 — the Host check stops DNS rebinding, the
+  // Origin check stops cross-site POSTs and websockets.
+  server.addHook('onRequest', async (req, reply) => {
+    const { host, origin } = req.headers
+    if (!isLoopbackUrl(`http://${host}`) || (origin !== undefined && !isLoopbackUrl(origin))) {
+      return reply.status(403).send({ error: 'Forbidden: ToneDeck only accepts local requests' })
+    }
+  })
 
   server.get('/api/health', async () => {
     return { ok: true, version: VERSION, presets: store.count }

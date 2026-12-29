@@ -89,6 +89,23 @@ describe('CdspClient request/response', () => {
     expect(await client.getMute()).toBe(true)
   })
 
+  it('counts peaks above 0 dBFS as clips (the engine does not on F32 output)', async () => {
+    let peak = [-1, 0]
+    const { wss, port } = await startMock((cmd) =>
+      cmd === 'GetPlaybackSignalPeak' ? peak : cmd === 'GetClippedSamples' ? 0 : undefined,
+    )
+    track(wss)
+    const client = track(new CdspClient({ port, reconnect: false }))
+    await client.connect()
+    await client.getPlaybackSignalPeak()
+    expect(await client.getClippedSamples()).toBe(0)
+    peak = [-1, 0.4]
+    await client.getPlaybackSignalPeak()
+    expect(await client.getClippedSamples()).toBe(1)
+    await client.resetClippedSamples()
+    expect(await client.getClippedSamples()).toBe(0)
+  })
+
   it('sends arg commands as single-key objects and resolves void on Ok', async () => {
     const seen: Array<{ cmd: string; arg: unknown }> = []
     const { wss, port } = await startMock((cmd, arg) => {

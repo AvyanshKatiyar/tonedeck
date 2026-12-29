@@ -24,7 +24,7 @@ export function BandTable() {
   const setGain = (id: string, gain: number) => {
     push({ ...draft, bands: draft.bands.map((b) => (b.id === id ? { ...b, gain } : b)) })
   }
-  const preampMin = profile?.limits.preampDb[0] ?? 0
+  const preampMin = profile?.limits.preampDb[0] ?? -8
   const preampMax = profile?.limits.preampDb[1] ?? 4
   const setPreamp = (preamp: number) =>
     push({ ...draft, preamp: Math.min(preampMax, Math.max(preampMin, preamp)) })

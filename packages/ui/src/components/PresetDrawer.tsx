@@ -143,7 +143,7 @@ export function PresetDrawer({ followingLive, onReturnToLive }: PresetDrawerProp
             id="preamp-slider"
             type="range"
             className="preamp-slider"
-            min={profile?.limits.preampDb[0] ?? 0}
+            min={profile?.limits.preampDb[0] ?? -8}
             max={profile?.limits.preampDb[1] ?? 4}
             step={0.5}
             value={draft.preamp}

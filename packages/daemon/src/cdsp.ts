@@ -128,6 +128,8 @@ export class CdspClient extends EventEmitter {
   private everConnected = false
   private dropped = false
   private backoff = 0
+  /** Peak readings above 0 dBFS since the last resetClippedSamples(). */
+  private overs = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(opts: CdspClientOptions = {}) {
@@ -395,12 +397,18 @@ export class CdspClient extends EventEmitter {
     return this.requestNumberArray('GetPlaybackSignalRms')
   }
 
-  getPlaybackSignalPeak(): Promise<number[]> {
-    return this.requestNumberArray('GetPlaybackSignalPeak')
+  async getPlaybackSignalPeak(): Promise<number[]> {
+    const peak = await this.requestNumberArray('GetPlaybackSignalPeak')
+    if (Math.max(...peak) > 0) this.overs++
+    return peak
   }
 
-  getClippedSamples(): Promise<number> {
-    return this.requestNumber('GetClippedSamples')
+  /**
+   * Engine count plus peak readings above 0 dBFS: CamillaDSP does not count
+   * clips on F32 output (ours), so its own counter stays 0 there.
+   */
+  async getClippedSamples(): Promise<number> {
+    return (await this.requestNumber('GetClippedSamples')) + this.overs
   }
 
   /**
@@ -411,6 +419,7 @@ export class CdspClient extends EventEmitter {
    */
   async resetClippedSamples(): Promise<void> {
     await this.request('ResetClippedSamples')
+    this.overs = 0
   }
 
   getBufferLevel(): Promise<number> {

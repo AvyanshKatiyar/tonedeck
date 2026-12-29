@@ -2,12 +2,13 @@
  * AddAlbumModal — search iTunes for an album OR a song (debounced 400ms), pick
  * a result, confirm an editable slug, and POST a starter preset built from the
  * profile's band template (flat gains, preamp 0). Songs become kind:"track"
- * presets slugged `track-...`. On success the card appears and a toast nudges
+ * presets; the slug is the one Auto-EQ looks up (artist + title). On success the card appears and a toast nudges
  * the user to ask Claude Code to tune it.
  */
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { useStore } from '../store.js'
+import { slugify } from '@tonedeck/shared'
 import type { ArtworkResult, Preset } from '../types.js'
 
 /** Title → safe slug matching the preset schema (^[a-z0-9][a-z0-9-]*$, ≤64). */
@@ -20,6 +21,11 @@ export function kebab(title: string): string {
       .slice(0, 64)
       .replace(/-+$/g, '') || 'album'
   )
+}
+
+/** The slug Auto-EQ looks up for this pick. */
+export function slugFor(r: ArtworkResult, mode: 'album' | 'song'): string {
+  return slugify(r.artistName, mode === 'song' && r.trackName ? r.trackName : r.collectionName)
 }
 
 export function AddAlbumModal() {
@@ -57,9 +63,7 @@ export function AddAlbumModal() {
 
   const pick = (r: ArtworkResult) => {
     setSelected(r)
-    setSlug(
-      mode === 'song' && r.trackName ? `track-${kebab(r.trackName)}` : kebab(r.collectionName),
-    )
+    setSlug(slugFor(r, mode))
   }
 
   const create = async () => {

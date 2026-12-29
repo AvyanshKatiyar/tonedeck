@@ -513,3 +513,15 @@ describe('actionDoctor', () => {
     expect(parsed[0]).toHaveProperty('status')
   })
 })
+
+describe('actionAuto --now output', () => {
+  it('says which preset was applied', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ mode: 'off', following: false, action: 'applied', preset: 'ye' }))
+      .mockResolvedValueOnce(jsonResponse({ mode: 'off', following: false }))
+    await actionAuto(makeCtx('http://localhost:5055', fetchFn as FetchFn), undefined, { json: false, now: true })
+    expect(log.mock.calls.flat().join('\n')).toContain('applied "ye"')
+    log.mockRestore()
+  })
+})

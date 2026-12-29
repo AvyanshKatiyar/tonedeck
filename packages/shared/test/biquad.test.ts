@@ -4,6 +4,7 @@ import {
   magnitudeDb,
   logSpacedFreqs,
   responseDb,
+  loudnessOffsetDb,
   type Band,
 } from '../src/index.js'
 
@@ -57,5 +58,14 @@ describe('responseDb', () => {
     const [atLow, atCenter] = responseDb(bands, 3, [20, 1000], SR)
     expect(atLow).toBeCloseTo(3, 1) // preamp only down low
     expect(atCenter).toBeCloseTo(9, 1) // preamp + 6 dB peak
+  })
+})
+
+describe('loudnessOffsetDb', () => {
+  it('flat is 0; a broad +6 dB shelf is in between', () => {
+    expect(loudnessOffsetDb([])).toBeCloseTo(0, 6)
+    const up = loudnessOffsetDb([{ id: 'b', type: 'lowshelf', freq: 1000, q: 0.7, gain: 6 }])
+    expect(up).toBeGreaterThan(2)
+    expect(up).toBeLessThan(5)
   })
 })

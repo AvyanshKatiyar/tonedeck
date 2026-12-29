@@ -95,9 +95,22 @@ if command -v "${SWITCHAUDIO}" &>/dev/null; then
     fi
 
     if [[ -n "${RESTORE_DEVICE}" ]]; then
+      # The volume keys moved BlackHole's volume while engaged: carry it over if lower.
+      CAPTURE_VOL=""
+      if ${SWITCHAUDIO} -c -t output 2>/dev/null | grep -qi "blackhole"; then
+        CAPTURE_VOL=$(osascript -e 'output volume of (get volume settings)' 2>/dev/null || true)
+      fi
       info "  switching output to '${RESTORE_DEVICE}'..."
       if ${SWITCHAUDIO} -s "${RESTORE_DEVICE}" -t output 2>/dev/null; then
         info "  switched OK"
+        OWN_VOL=""
+        [[ -n "${CAPTURE_VOL}" ]] && OWN_VOL=$(osascript -e 'output volume of (get volume settings)' 2>/dev/null || true)
+        # Non-numeric = unreadable ("missing value") → leave the volume alone.
+        if [[ "${CAPTURE_VOL}" == <-> && "${OWN_VOL}" == <-> ]] && (( CAPTURE_VOL < OWN_VOL )); then
+          osascript -e "set volume output volume ${CAPTURE_VOL}" 2>/dev/null \
+            && info "  volume lowered ${OWN_VOL} → ${CAPTURE_VOL}" \
+            || warn "  could not lower volume"
+        fi
       else
         warn "  SwitchAudioSource -s failed"
       fi

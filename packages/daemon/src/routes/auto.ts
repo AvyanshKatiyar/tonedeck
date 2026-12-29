@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import type { AutoDJ } from '../autodj.js'
 
 export interface AutoPluginOpts {
-  autodj: Pick<AutoDJ, 'mode' | 'arm' | 'disarm' | 'tick'>
+  autodj: Pick<AutoDJ, 'mode' | 'arm' | 'disarm' | 'tickNow'>
   persist: (enabled: boolean) => Promise<void>
 }
 
@@ -22,10 +22,10 @@ const autoPlugin: FastifyPluginAsync<AutoPluginOpts> = async (fastify, { autodj,
     return status()
   })
 
-  // Force-resolve the current track now: a far-future `now` clears the debounce.
+  // Tune the current track now; answers early if that needs a generation.
   fastify.post('/api/auto/now', async () => {
-    await autodj.tick(Number.MAX_SAFE_INTEGER)
-    return status()
+    const result = await autodj.tickNow()
+    return { ...status(), ...result }
   })
 }
 

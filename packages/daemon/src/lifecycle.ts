@@ -36,6 +36,8 @@ import {
   headroomVerdict,
   clampPreset,
   parsePreset,
+  predictMaxBoostDb,
+  loudnessOffsetDb,
   type Preset,
   type Profile,
 } from '@tonedeck/shared'
@@ -47,6 +49,7 @@ import type { PresetStore } from './presets.js'
 const CAMILLADSP = process.env.TONEDECK_CAMILLADSP_BIN ?? '/opt/homebrew/bin/camilladsp'
 const SWITCHAUDIO = process.env.TONEDECK_SWITCHAUDIO_BIN ?? '/opt/homebrew/bin/SwitchAudioSource'
 const PKILL = '/usr/bin/pkill'
+const OSASCRIPT = '/usr/bin/osascript'
 
 // ── Errors ────────────────────────────────────────────────────────────────────
 
@@ -188,6 +191,17 @@ const defaultExec: ExecFn = (file, args) =>
 const defaultSpawn: SpawnFn = (command, args, options) =>
   spawn(command, args, options) as unknown as ChildLike
 
+/**
+ * Lower the preamp so the predicted peak (bands + preamp) is at most 0 dB.
+ * Unlike autoTrim this is not capped at the profile's preamp minimum. Rounds
+ * down to 0.01 dB. Never raises the preamp.
+ */
+function trimToFullScale(preset: Preset): Preset {
+  const peak = predictMaxBoostDb(preset)
+  if (peak <= 0) return preset
+  return { ...preset, preamp: Math.floor((preset.preamp - peak) * 100) / 100 }
+}
+
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
@@ -217,6 +231,8 @@ export class Lifecycle extends EventEmitter {
   private stopping = false
   private deviceInterval: ReturnType<typeof setInterval> | null = null
   private deviceCheckRunning = false
+  /** Consecutive watchdog ticks with no camilladsp connection. */
+  private deadTicks = 0
   /** Wall-clock of the last automatic re-route after output theft. */
   private lastRerouteAt = 0
 
@@ -337,8 +353,9 @@ export class Lifecycle extends EventEmitter {
     return this._withLock(() => this._engage(slug))
   }
 
-  applyPreset(slug: string): Promise<ApplyResult> {
-    return this._withLock(() => this._applyPreset(slug))
+  /** `keepBypass`: while bypassed, only make the preset pending (bypass off plays it). */
+  applyPreset(slug: string, opts: { keepBypass?: boolean } = {}): Promise<ApplyResult> {
+    return this._withLock(() => this._applyPreset(slug, opts.keepBypass))
   }
 
   preview(presetLike: unknown): Promise<void> {
@@ -381,7 +398,7 @@ export class Lifecycle extends EventEmitter {
       throw new LifecycleError('invalid', `profile "${preset.profile}" not found for preset "${target}"`)
 
     const device = await this.resolvePlaybackDevice(profile)
-    const yaml = emitCamillaYaml(preset, profile, device)
+    const yaml = emitCamillaYaml(trimToFullScale(preset), profile, device)
 
     let child: ChildLike | null = null
     let client: CdspLike | null = null
@@ -470,7 +487,7 @@ export class Lifecycle extends EventEmitter {
 
   // ── applyPreset ───────────────────────────────────────────────────────────--
 
-  private async _applyPreset(slug: string): Promise<ApplyResult> {
+  private async _applyPreset(slug: string, keepBypass = false): Promise<ApplyResult> {
     const preset = this.store.getPreset(slug)
     if (!preset) throw new LifecycleError('not_found', `preset "${slug}" not found`)
     if (!this.state.engaged || !this.client) {
@@ -486,7 +503,17 @@ export class Lifecycle extends EventEmitter {
       throw new LifecycleError('engage_failed', 'no saved playback device while engaged (inconsistent state)')
     }
 
-    const yaml = emitCamillaYaml(preset, profile, device)
+    if (keepBypass && this.state.bypass) {
+      await this._setState({ activePreset: slug })
+      await this._bypass(true) // re-level the flat config to the pending preset
+      this.lastEvent = `"${slug}" will play when bypass is off`
+      this.emit('applied', { slug })
+      const v = headroomVerdict(trimToFullScale(preset), profile)
+      return { warnings: v.warnings, verdict: v.verdict, maxBoostDb: v.maxBoostDb }
+    }
+
+    const applied = trimToFullScale(preset)
+    const yaml = emitCamillaYaml(applied, profile, device)
     await fs.mkdir(this.generatedDir, { recursive: true })
     // active.yml is written FIRST so it is always the source of truth for what
     // is loaded; only then do we ask CamillaDSP to load it.
@@ -502,8 +529,15 @@ export class Lifecycle extends EventEmitter {
     this.lastEvent = `applied "${slug}"`
     this.emit('applied', { slug })
 
-    const v = headroomVerdict(preset, profile)
-    return { warnings: v.warnings, verdict: v.verdict, maxBoostDb: v.maxBoostDb }
+    const v = headroomVerdict(applied, profile)
+    const warnings = [...v.warnings]
+    if (applied !== preset) {
+      const db = (n: number): string => `${n > 0 ? '+' : ''}${n.toFixed(1)}`
+      warnings.unshift(
+        `Preamp ${db(preset.preamp)} dB applied as ${db(applied.preamp)} dB so peaks stay below clipping (saved preset unchanged)`,
+      )
+    }
+    return { warnings, verdict: v.verdict, maxBoostDb: v.maxBoostDb }
   }
 
   // ── preview (ephemeral A/B; never persisted) ────────────────────────────────
@@ -525,7 +559,7 @@ export class Lifecycle extends EventEmitter {
     const device = this.state.lastRealOutput
     if (!device) throw new LifecycleError('engage_failed', 'no saved playback device while engaged')
 
-    const yaml = emitCamillaYaml(clamped, profile, device)
+    const yaml = emitCamillaYaml(trimToFullScale(clamped), profile, device)
     // Deliberately NO active.yml write and NO state change: a crash during a
     // preview reverts to the last applied preset on the next restart.
     await this.client.setConfig(yaml)
@@ -542,7 +576,10 @@ export class Lifecycle extends EventEmitter {
       const device = this.state.lastRealOutput
       if (!device) throw new LifecycleError('engage_failed', 'no saved playback device while engaged')
       const slug = this.state.activePreset
-      const preamp = (slug && this.store.getPreset(slug)?.preamp) || 0
+      const preset = slug ? this.store.getPreset(slug) : undefined
+      // Match the loudness of what is APPLIED; flat, anything above 0 clips.
+      const applied = preset ? trimToFullScale(preset) : undefined
+      const preamp = applied ? Math.min(0, loudnessOffsetDb(applied.bands, applied.preamp)) : 0
       const yaml = this._flatYaml(profile, device, preamp)
       await this.client.setConfig(yaml)
       await this._setState({ bypass: true })
@@ -556,12 +593,12 @@ export class Lifecycle extends EventEmitter {
     return this.status()
   }
 
-  /** Minimal flat config: same devices block (byte-identical), flat bands, preamp preserved. */
+  /** Minimal flat config: same devices block (byte-identical), flat bands, one gain. */
   private _flatYaml(profile: Profile, device: string, preamp: number): string {
     const devices = emitDevicesBlock(profile, device)
     const config = {
       title: `${profile.name} - Bypass (flat)`,
-      description: 'ToneDeck bypass — flat bands, preamp preserved (level-matched A/B)',
+      description: 'ToneDeck bypass — flat bands, loudness-matched gain (level-matched A/B)',
       devices,
       filters: {
         Preamp: {
@@ -711,8 +748,9 @@ export class Lifecycle extends EventEmitter {
 
   /**
    * Called once on daemon boot. If we left audio engaged, try to re-adopt a
-   * still-running CamillaDSP; otherwise clear the stale flag. We NEVER auto-spawn
-   * or auto-grab audio on boot — adoption only.
+   * still-running CamillaDSP; otherwise clear the stale flag and, if the system
+   * output is still on the capture loopback (reboot while engaged), restore it.
+   * We NEVER auto-spawn or auto-grab audio on boot — adoption only.
    */
   async reconcile(): Promise<void> {
     if (!this.state.engaged) return
@@ -734,6 +772,11 @@ export class Lifecycle extends EventEmitter {
         await probe.close()
       } catch {
         /* tolerant */
+      }
+      try {
+        if (this._isCapture(await this.currentOutput())) await this._restoreOutput()
+      } catch {
+        /* tolerant — still clear the flag */
       }
       this.lastEvent = 'stale engaged state cleared on boot'
       await this._setState({ engaged: false }).catch(() => {})
@@ -778,6 +821,7 @@ export class Lifecycle extends EventEmitter {
 
   private _startDeviceInterval(): void {
     if (this.deviceInterval) return
+    this.deadTicks = 0
     this.deviceInterval = setInterval(() => {
       void this._checkDeviceStillPresent()
     }, this.timing.deviceCheckMs)
@@ -792,7 +836,10 @@ export class Lifecycle extends EventEmitter {
   }
 
   /**
-   * The 3s watchdog, two hazards:
+   * The 3s watchdog, three hazards:
+   *  0. CamillaDSP DIED without a child 'exit' (we adopted it after a daemon
+   *     restart, so it is not our child) → the crash path. Two ticks, so a
+   *     dropped socket gets a chance to reconnect first.
    *  1. The device CamillaDSP plays to VANISHED (headphones unplugged) →
    *     disengage gracefully before audio glitches.
    *  2. The system output was STOLEN from the capture loopback (macOS
@@ -806,6 +853,17 @@ export class Lifecycle extends EventEmitter {
     if (!this.state.engaged || this.stopping || this.deviceCheckRunning) return
     this.deviceCheckRunning = true
     try {
+      if (this.client?.isConnected) this.deadTicks = 0
+      else if (++this.deadTicks >= 2) {
+        await this._withLock(async () => {
+          // Re-verify under the lock: an engage/disengage/panic may have raced us.
+          if (!this.state.engaged || this.stopping || this.client?.isConnected) return
+          this.lastEvent = 'camilladsp stopped responding — disengaged'
+          await this._safeDisengageAfterCrash()
+        })
+        return
+      }
+
       const dev = this.state.lastRealOutput
       if (!dev) return
       let outs: string[]
@@ -867,15 +925,16 @@ export class Lifecycle extends EventEmitter {
     } catch {
       return null // can't tell — leave it alone
     }
-    if (!cur || cur.toLowerCase().includes('blackhole')) return null
-    let capture = 'blackhole 2ch'
-    try {
-      capture = this._activeProfileOrThrow().captureDeviceName.toLowerCase()
-    } catch {
-      /* profile unavailable — the blackhole substring check above still guards */
-    }
-    if (cur.toLowerCase() === capture) return null
+    if (!cur || this._isCapture(cur)) return null
     return cur
+  }
+
+  /** Is this device the loopback that apps play into while engaged? */
+  private _isCapture(name: string): boolean {
+    const lower = name.toLowerCase()
+    return (
+      lower.includes('blackhole') || lower === this.activeProfile?.captureDeviceName.toLowerCase()
+    )
   }
 
   // ── low-level helpers ─────────────────────────────────────────────────────--
@@ -888,14 +947,41 @@ export class Lifecycle extends EventEmitter {
     await this.exec(SWITCHAUDIO, ['-s', name, '-t', 'output'])
   }
 
-  /** Restore the system output to a present, non-BlackHole device. */
+  /** Volume (0–100) of the current system output, or null when unreadable. */
+  private async _outputVolume(): Promise<number | null> {
+    try {
+      const script = 'output volume of (get volume settings)'
+      const { stdout } = await this._budget(this.exec(OSASCRIPT, ['-e', script]), 1000)
+      const v = parseInt(stdout, 10) // "missing value" when the device has no volume control
+      return Number.isNaN(v) ? null : v
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Restore the system output to a present, non-BlackHole device. The volume
+   * keys moved the CAPTURE device's volume while engaged, so carry that level
+   * over when it is lower — never raise the real device's own volume.
+   */
   private async _restoreOutput(): Promise<void> {
     const target = await this._pickRestoreTarget()
     if (!target) {
       this.lastEvent = 'no present non-BlackHole device to restore system output to'
       return
     }
+    const cur = await this.currentOutput().catch(() => '')
+    const captureVolume =
+      this.deviceSwitching && this._isCapture(cur) ? await this._outputVolume() : null
     await this._switchOutput(target)
+    if (captureVolume === null) return
+    const own = await this._outputVolume()
+    if (own !== null && captureVolume < own) {
+      await this._budget(
+        this.exec(OSASCRIPT, ['-e', `set volume output volume ${captureVolume}`]),
+        1000,
+      ).catch(() => {})
+    }
   }
 
   private async _pickRestoreTarget(): Promise<string | null> {

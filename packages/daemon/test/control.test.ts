@@ -101,6 +101,34 @@ afterEach(async () => {
   await rm(tmpDir, { recursive: true, force: true })
 })
 
+describe('cross-site requests', () => {
+  const status = (headers: Record<string, string>) =>
+    server.inject({ method: 'GET', url: '/api/status', headers }).then((r) => r.statusCode)
+
+  it('403s a foreign Host or Origin on HTTP; loopback names pass', async () => {
+    expect(await status({ host: 'evil.example:5055' })).toBe(403) // DNS rebinding
+    expect(await status({ host: '127.0.0.1.evil.example' })).toBe(403)
+    expect(await status({ host: '127.0.0.1:5055', origin: 'https://evil.example' })).toBe(403)
+    expect(await status({ host: '127.0.0.1:5055', origin: 'null' })).toBe(403)
+
+    expect(await status({ host: '127.0.0.1:5055' })).toBe(200) // CLI
+    expect(await status({ host: '127.0.0.1:5055', origin: 'http://127.0.0.1:5055' })).toBe(200) // served UI + launcher
+    expect(await status({ host: '127.0.0.1:5055', origin: 'http://localhost:5173' })).toBe(200) // vite proxy
+    expect(await status({ host: '[::1]:5055' })).toBe(200)
+  })
+
+  it('refuses the /ws upgrade for a foreign Origin', async () => {
+    await server.ready()
+    await expect(
+      server.injectWS('/ws', { headers: { host: '127.0.0.1:5055', origin: 'https://evil.example' } }),
+    ).rejects.toThrow(/403/)
+    const ws = await server.injectWS('/ws', {
+      headers: { host: '127.0.0.1:5055', origin: 'http://127.0.0.1:5055' },
+    })
+    ws.terminate()
+  })
+})
+
 describe('POST /api/engage', () => {
   it('200 with status on success', async () => {
     const res = await server.inject({ method: 'POST', url: '/api/engage', payload: { preset: 'mbdtf' } })

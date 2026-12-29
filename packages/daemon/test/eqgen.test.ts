@@ -4,7 +4,7 @@ import type { Profile } from '@tonedeck/shared'
 
 const profile: Profile = {
   id: 'ft1-pro', name: 'FT1 Pro', playbackDeviceName: 'FiiO', captureDeviceName: 'BlackHole 2ch',
-  bandTemplate: [], limits: { bandGainDb: [-12, 12], preampDb: [0, 4], q: [0.3, 5], freqHz: [20, 20000], clipHeadroomDb: 1 },
+  bandTemplate: [], limits: { bandGainDb: [-12, 12], preampDb: [-8, 4], q: [0.3, 5], freqHz: [20, 20000], clipHeadroomDb: 0 },
   houseNotes: 'neutral-warm',
 }
 const track = { state: 'playing' as const, trackId: 1, title: "Life's a Bitch", artist: 'Nas', album: 'Illmatic' }
@@ -54,7 +54,7 @@ describe('generateTrackEq', () => {
     expect(p.kind).toBe('track')
     expect(p.album).toBe('Illmatic')
     expect(p.provenance.createdBy).toBe('claude')
-    expect(p.preamp).toBe(0)
+    expect(p.preamp).toBe(-3)
     expect(p.bands).toHaveLength(2)
     expect(p.bands[0].id).toBeTruthy() // ids assigned
   })
@@ -76,10 +76,31 @@ describe('generateTrackEq', () => {
     const p = await generateTrackEq(track, profile, { slug: 's', exec })
     expect(p.bands).toHaveLength(2)
   })
-  it('ignores a model-supplied band id (uses b1,b2,...)', async () => {
-    const json = JSON.stringify({ preamp: -3, intent: 'x', bands: [{ id: 'bass_boost', type: 'lowshelf', freq: 80, q: 0.7, gain: 3 }] })
+  // Band ids are the address the vibe controls use (see VIBES in shared/vibes.ts).
+  // Discarding them makes every vibe miss and append a duplicate band instead.
+  it('preserves a model-supplied band id', async () => {
+    const json = JSON.stringify({ preamp: 0, intent: 'x', bands: [{ id: 'Bass', type: 'lowshelf', freq: 60, q: 0.7, gain: 3 }] })
+    const exec = vi.fn().mockResolvedValue(json)
+    const p = await generateTrackEq(track, profile, { slug: 's', exec })
+    expect(p.bands[0].id).toBe('Bass')
+  })
+  it('falls back to a positional id when the model omits one', async () => {
+    const json = JSON.stringify({ preamp: 0, intent: 'x', bands: [{ type: 'lowshelf', freq: 60, q: 0.7, gain: 3 }] })
     const exec = vi.fn().mockResolvedValue(json)
     const p = await generateTrackEq(track, profile, { slug: 's', exec })
     expect(p.bands[0].id).toBe('b1')
+  })
+  it('de-duplicates colliding band ids (schema requires uniqueness)', async () => {
+    const json = JSON.stringify({
+      preamp: 0,
+      intent: 'x',
+      bands: [
+        { id: 'Bass', type: 'lowshelf', freq: 60, q: 0.7, gain: 3 },
+        { id: 'Bass', type: 'peaking', freq: 120, q: 0.9, gain: -2 },
+      ],
+    })
+    const exec = vi.fn().mockResolvedValue(json)
+    const p = await generateTrackEq(track, profile, { slug: 's', exec })
+    expect(new Set(p.bands.map((b) => b.id)).size).toBe(2)
   })
 })

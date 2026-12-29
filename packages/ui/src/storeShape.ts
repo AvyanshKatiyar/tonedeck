@@ -78,7 +78,13 @@ export function reducer(s: State, a: Action): State {
     case 'unreachable':
       return { ...s, phase: 'unreachable' }
     case 'status':
-      return { ...s, phase: 'ready', status: a.status }
+      return {
+        ...s,
+        phase: 'ready',
+        status: a.status,
+        // The counter resets on apply; a stale higher ack would mask new clips.
+        clipAck: Math.min(s.clipAck, a.status.clippedSamples ?? s.clipAck),
+      }
     case 'presets':
       return { ...s, presets: a.presets }
     case 'auto':

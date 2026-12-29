@@ -13,10 +13,10 @@
   ],
   "limits": {
     "bandGainDb": [-8, 6],
-    "preampDb": [0, 4],
+    "preampDb": [-8, 4],
     "q": [0.3, 5],
     "freqHz": [20, 20000],
-    "clipHeadroomDb": 3
+    "clipHeadroomDb": 0
   },
-  "houseNotes": "House default preamp is 0 dB and preamp must stay between 0 and +4 dB; combined boosts of roughly +5 dB are tolerated with a warning rather than a rejection. The FT1 Pro planar driver takes the 60 Hz bass shelf cleanly without flab. The 3.2 kHz and 5 kHz peaking cuts are the primary harshness levers — reach for those before touching anything else."
+  "houseNotes": "Preamp runs from -8 to +4 dB and offsets the boosts: the combined peak of bands plus preamp must not exceed 0 dB, so a curve that peaks at +3 dB needs a preamp of -3 dB. The FT1 Pro planar driver takes the 60 Hz bass shelf cleanly without flab. The 3.2 kHz and 5 kHz peaking cuts are the primary harshness levers — reach for those before touching anything else."
 }

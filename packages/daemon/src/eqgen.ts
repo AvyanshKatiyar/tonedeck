@@ -2,6 +2,7 @@
  *  (`claude -p`). No API key. Schema-validates the model output; the PresetStore
  *  applies the authoritative house-limit clamp on create. */
 import { spawn } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { parsePreset, type Preset, type Profile } from '@tonedeck/shared'
 
 export class EqGenError extends Error {
@@ -34,7 +35,23 @@ const defaultExec: GenExec = (prompt, timeoutMs) =>
     // produces empty/prose output → "no JSON object". 'ignore' closes stdin so
     // claude proceeds immediately. (Harmless under launchd, which already has no
     // stdin — this only fixes shell/batch contexts like corpus-build.)
-    const child = spawn(bin, ['-p', '--model', 'sonnet', prompt], {
+    // `claude -p` boots a full Claude Code session, which loads the user's whole
+    // settings stack (CLAUDE.md, auto-memory, ~50 skill descriptions, plugins) as
+    // system-prompt tokens before it reads a ~1.5 KB EQ task — and re-pays that on
+    // every track. Measured: 19.9s median without these flags, 5.8s with, and the
+    // spread tightens from 16.6-31.5s to 5.7-6.4s. None of that context is relevant
+    // to authoring an EQ, so the session is stripped to a bare prompt runner.
+    const child = spawn(bin, [
+      '-p',
+      '--model', 'sonnet',
+      '--strict-mcp-config',
+      // the prompt carries untrusted track metadata: no built-in tools (MCP is off above)
+      '--tools', '',
+      '--setting-sources', '',
+      '--system-prompt', 'You are a parametric EQ authoring engine. Output only JSON.',
+      prompt,
+    ], {
+      cwd: tmpdir(),
       env: { ...process.env, MAX_THINKING_TOKENS: '0', PATH },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -67,26 +84,49 @@ export interface GenerateOpts { slug: string; exec?: GenExec; timeoutMs?: number
 
 export interface OptimizeOpts { exec?: GenExec; timeoutMs?: number }
 
+/** The profile's calibrated bands, rendered as an id/default table for the prompt. */
+function bandTable(profile: Profile): string {
+  return profile.bandTemplate
+    .map((b) => `  ${b.id.padEnd(14)} ${b.type} @ ${b.freq} Hz, q ${b.q}`)
+    .join('\n')
+}
+
 function buildPrompt(track: TrackMeta, profile: Profile): string {
   const [gLo, gHi] = profile.limits.bandGainDb
   const [pLo, pHi] = profile.limits.preampDb
+  const [qLo, qHi] = profile.limits.q
+  const [fLo, fHi] = profile.limits.freqHz
   return [
-    `You are tuning a parametric EQ for the headphone chain "${profile.name}" (${profile.houseNotes}).`,
-    `Song: "${track.title}" by ${track.artist} (album: ${track.album}).`,
-    `Author an EQ that fits THIS track's actual production character on THIS chain.`,
-    `First picture how this specific recording sounds — its era, genre, mastering, and signature`,
-    `problems — then commit to a curve that addresses them. Be decisive, not generic:`,
-    `a dull/dark mix should gain real top-end air; a harsh/loud modern master should get firm`,
-    `presence/upper-mid cuts; a bass-shy mix a clear low-shelf lift; a boomy one a low cut.`,
-    `Two genuinely different-sounding songs MUST get genuinely different curves — do NOT default`,
-    `to one safe house shape for everything. Use as much of the available range as the track`,
-    `honestly needs (you needn't fill it, but don't hold back when the recording calls for it).`,
-    `Rules: 3-6 bands. Each band: type in {lowshelf, peaking, highshelf}, freq 20-20000 Hz,`,
-    `q 0.3-5, gain between ${gLo} and ${gHi} dB. preamp between ${pLo} and ${pHi} dB`,
-    `(never negative; 0 dB is the default).`,
+    `You are tuning a parametric EQ for the headphone chain "${profile.name}".`,
+    `House notes: ${profile.houseNotes}`,
+    ``,
+    `Track: "${track.title}" by ${track.artist} (album: ${track.album}).`,
+    ``,
+    `Work in two steps:`,
+    `1. Picture how THIS recording actually sounds on THIS chain — its era, genre,`,
+    `   mastering loudness, and the one or two problems a listener would notice.`,
+    `2. Address those problems with the smallest set of bands that does the job.`,
+    ``,
+    `This chain has calibrated bands. Use these ids exactly as written — they are how`,
+    `the rest of the system addresses each band, and a preset that invents its own ids`,
+    `loses its tone controls:`,
+    bandTable(profile),
+    ``,
+    `Return 3-6 of them. Omit a band you don't need rather than including it at 0 dB.`,
+    `The freq and q above are defaults: shift them when the recording calls for it`,
+    `(freq ${fLo}-${fHi} Hz, q ${qLo}-${qHi}), but keep each band's id and type.`,
+    ``,
+    `Calibration:`,
+    `- Dull or dark mix: real top-end air. Harsh or loud modern master: firm cuts.`,
+    `- Bass-shy mix: a clear low-shelf lift. Boomy one: a low cut.`,
+    `- Band gain ${gLo} to ${gHi} dB; preamp ${pLo} to ${pHi} dB.`,
+    `- Set preamp to offset the boosts: the combined peak of bands + preamp must not exceed 0 dB.`,
+    `- Use as much of the range as the recording honestly needs, and no more. A gentle`,
+    `  record should get a gentle curve; don't inflate one to look decisive.`,
+    ``,
     `Respond with ONLY a JSON object, no prose:`,
-    `{"preamp": number, "intent": "short phrase", "notes": "one sentence",`,
-    ` "bands": [{"type": "...", "freq": number, "q": number, "gain": number}]}`,
+    `{"preamp": number, "intent": "short phrase", "notes": "one sentence, max 25 words",`,
+    ` "bands": [{"id": "${profile.bandTemplate[0]?.id ?? 'Bass'}", "type": "${profile.bandTemplate[0]?.type ?? 'lowshelf'}", "freq": number, "q": number, "gain": number}]}`,
   ].join('\n')
 }
 
@@ -103,13 +143,31 @@ function extractJson(raw: string): unknown {
   }
 }
 
+/** Keeps the model's band ids — the vibe controls address bands by id, so a preset
+ *  with invented ids silently grows duplicate bands when a vibe is applied. Falls
+ *  back to a positional id only where one is missing or would collide. */
+function withBandIds(bands: unknown[]): object[] {
+  const seen = new Set<string>()
+  return bands.map((b, i) => {
+    const raw = (b as { id?: unknown }).id
+    let id = typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : `b${i + 1}`
+    if (seen.has(id)) {
+      let n = i + 1
+      while (seen.has(`b${n}`)) n++
+      id = `b${n}`
+    }
+    seen.add(id)
+    return { ...(b as object), id }
+  })
+}
+
 function buildOptimizePrompt(preset: Preset, targetPreamp: number, profile: Profile): string {
   const [gLo, gHi] = profile.limits.bandGainDb
   const [pLo, pHi] = profile.limits.preampDb
   const [qLo, qHi] = profile.limits.q
   const [fLo, fHi] = profile.limits.freqHz
   const bandList = preset.bands
-    .map((b) => `  {type:${b.type}, freq:${b.freq}, q:${b.q}, gain:${b.gain}}`)
+    .map((b) => `  {id:${b.id}, type:${b.type}, freq:${b.freq}, q:${b.q}, gain:${b.gain}}`)
     .join('\n')
   return [
     `You are re-balancing a parametric EQ preset for the headphone chain "${profile.name}" (${profile.houseNotes}).`,
@@ -118,13 +176,14 @@ function buildOptimizePrompt(preset: Preset, targetPreamp: number, profile: Prof
     `Current bands:\n${bandList}`,
     `Re-balance the band gains so the EQ stays clean and well-balanced at preamp = ${targetPreamp} dB.`,
     `No clipping; leave headroom. Apply gentle equal-loudness compensation:`,
-    `  - At the 0 dB floor, use the bands themselves to keep the curve balanced and clip-aware.`,
-    `  - At higher positive preamp, restrain boosts to protect headroom.`,
+    `  - The combined peak of bands + preamp must not exceed 0 dB, so the higher the preamp,`,
+    `    the smaller the boosts.`,
     `Preserve the musical intent: "${preset.intent}".`,
     `Bounds: band gain ${gLo}..${gHi} dB, preamp ${pLo}..${pHi} dB, q ${qLo}..${qHi}, freq ${fLo}..${fHi} Hz.`,
+    `Return the same bands with the same ids — do not rename, add, or drop any.`,
     `Respond ONLY with JSON — no prose:`,
-    `{"preamp": number, "intent": "short phrase", "notes": "one sentence",`,
-    ` "bands": [{"type": "...", "freq": number, "q": number, "gain": number}]}`,
+    `{"preamp": number, "intent": "short phrase", "notes": "one sentence, max 25 words",`,
+    ` "bands": [{"id": "...", "type": "...", "freq": number, "q": number, "gain": number}]}`,
   ].join('\n')
 }
 
@@ -146,7 +205,7 @@ export async function optimizeForPreamp(
   const candidate = {
     ...preset,
     preamp: Number(parsed.preamp ?? targetPreamp),
-    bands: parsed.bands.map((b, i) => ({ ...(b as object), id: `b${i + 1}` })),
+    bands: withBandIds(parsed.bands),
     intent: parsed.intent ?? preset.intent,
     notes: parsed.notes ?? preset.notes,
     updatedAt: new Date().toISOString(),
@@ -174,8 +233,8 @@ export async function generateTrackEq(track: TrackMeta, profile: Profile, opts: 
     artist: track.artist ?? undefined,
     album: track.album ?? undefined,
     profile: profile.id,
-    preamp: Math.max(0, Number(parsed.preamp ?? 0)),
-    bands: parsed.bands.map((b, i) => ({ ...(b as object), id: `b${i + 1}` })),
+    preamp: Number(parsed.preamp ?? 0),
+    bands: withBandIds(parsed.bands),
     intent: parsed.intent ?? 'auto',
     notes: parsed.notes,
     provenance: { createdBy: 'claude' as const, model: 'sonnet (cli)', history: [] },

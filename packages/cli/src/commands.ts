@@ -640,9 +640,16 @@ export async function actionAuto(
   opts: { json: boolean; now?: boolean },
 ): Promise<void> {
   if (opts.now) {
-    await apiPost(ctx, '/api/auto/now')
+    const r = await apiPost<{ action?: string; preset?: string; reason?: string }>(ctx, '/api/auto/now')
     const s = await apiGet<{ mode: string; following: boolean }>(ctx, '/api/auto')
-    return out(opts.json, s, `auto: ${s.mode}${s.following ? ' (following Apple Music)' : ''}`)
+    const did = {
+      applied: `applied "${r.preset}"`,
+      generating: 'generating a preset for this track; it applies when ready',
+      'nothing-playing': 'nothing playing',
+      skipped: `nothing applied: ${r.reason}`,
+    }[r.action ?? '']
+    const mode = `auto: ${s.mode}${s.following ? ' (following Apple Music)' : ''}`
+    return out(opts.json, { ...s, ...r }, did ? `${did}\n${mode}` : mode)
   }
   if (sub === 'on' || sub === 'off') {
     const s = await apiPost<{ mode: string; following: boolean }>(ctx, '/api/auto', { on: sub === 'on' })

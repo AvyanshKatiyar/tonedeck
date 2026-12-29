@@ -11,7 +11,8 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import YAML from 'yaml'
-import { emitCamillaYaml, type Preset, type Profile } from '@tonedeck/shared'
+import { emitCamillaYaml, predictMaxBoostDb, type Preset, type Profile } from '@tonedeck/shared'
+import { loudnessOffsetDb } from '@tonedeck/shared'
 import {
   Lifecycle,
   LifecycleError,
@@ -78,6 +79,8 @@ interface ExecState {
   checkFails: boolean
   pkillCalled: number
   failEverything: boolean
+  /** Per-device output volume; a device missing here has no readable volume. */
+  volumes: Record<string, number>
 }
 
 function makeExec(state: ExecState): ExecFn {
@@ -100,6 +103,14 @@ function makeExec(state: ExecState): ExecFn {
         throw e
       }
       return { stdout: 'Config is valid', stderr: '' }
+    }
+    if (file.includes('osascript')) {
+      const set = /set volume output volume (\d+)/.exec(args[1])
+      if (set) {
+        state.volumes[state.current] = Number(set[1])
+        return { stdout: '', stderr: '' }
+      }
+      return { stdout: `${state.volumes[state.current] ?? 'missing value'}\n`, stderr: '' }
     }
     if (file.includes('pkill')) {
       state.pkillCalled++
@@ -229,6 +240,7 @@ async function makeHarness(
     checkFails: opts.checkFails ?? false,
     pkillCalled: 0,
     failEverything: false,
+    volumes: {},
   }
   const children: FakeChild[] = []
   const clients: FakeClient[] = []
@@ -411,14 +423,70 @@ describe('applyPreset', () => {
   })
 
   it('returns headroom warnings + verdict', async () => {
-    // preamp 4 + bass +6 → well over the 3 dB clip headroom → warn.
+    // preamp 4 + bass +6 → ~+10 dB stored; the warning reports the applied trim.
     const hot = makePreset({ slug: 'hot', preamp: 4, bands: [{ id: 'Bass', type: 'lowshelf', freq: 60, q: 0.7, gain: 6 }] })
     const { lc } = await makeHarness({ presets: { mbdtf: makePreset(), hot } })
     await lc.engage('mbdtf')
     const r = await lc.applyPreset('hot')
-    expect(r.verdict).toBe('warn')
-    expect(r.warnings.length).toBeGreaterThan(0)
-    expect(r.maxBoostDb).toBeGreaterThan(3)
+    expect(r.verdict).toBe('ok')
+    expect(r.warnings).toEqual([expect.stringMatching(/^Preamp \+4\.0 dB applied as -/)])
+    expect(r.maxBoostDb).toBeLessThanOrEqual(0)
+  })
+})
+
+// ── full-scale ceiling ──────────────────────────────────────────────────────────
+describe('config sent to CamillaDSP never exceeds 0 dB', () => {
+  /** Predicted peak of an emitted config, read back from its YAML. */
+  function peakOf(yaml: string): number {
+    const { Preamp, ...bands } = (
+      YAML.parse(yaml) as { filters: Record<string, { parameters: Record<string, never> }> }
+    ).filters
+    return predictMaxBoostDb({
+      ...makePreset(),
+      preamp: Preamp.parameters.gain,
+      bands: Object.values(bands).map(
+        ({ parameters: p }, i) =>
+          ({ ...p, id: `b${i}`, type: String(p.type).toLowerCase() }) as unknown as Preset['bands'][0],
+      ),
+    })
+  }
+
+  it('on engage, apply, preview and bypass — while the stored preset is untouched', async () => {
+    const bass = (gain: number): Preset['bands'] => [{ id: 'Bass', type: 'lowshelf', freq: 60, q: 0.7, gain }]
+    // 'stacked' peaks at ~+16 dB: more than the profile's preamp minimum can absorb.
+    const stacked = makePreset({
+      slug: 'stacked',
+      preamp: 4,
+      bands: ['a', 'b'].map((id) => ({ id, type: 'peaking', freq: 1000, q: 2, gain: 6 })),
+    })
+    const mbdtf = makePreset({ preamp: 2, bands: bass(3) })
+    const { lc, clients, activeYml } = await makeHarness({ presets: { mbdtf, stacked } })
+
+    await lc.engage('mbdtf')
+    expect(peakOf(readFileSync(activeYml, 'utf-8'))).toBeLessThanOrEqual(0)
+    await lc.applyPreset('stacked')
+    await lc.preview(makePreset({ preamp: 4, bands: bass(6) }))
+    await lc.applyPreset('mbdtf')
+    await lc.bypass(true)
+
+    const peaks = clients[0].setConfigs.map((c) => peakOf(c.yaml))
+    expect(peaks).toHaveLength(4)
+    for (const p of peaks) expect(p).toBeLessThanOrEqual(0)
+    expect(peaks[2]).toBeCloseTo(0, 1) // trimmed only as far as needed
+    // Bypass matches the loudness of the APPLIED mbdtf (preamp ≈ −3 with a +3 dB shelf).
+    expect(peaks[3]).toBeCloseTo(loudnessOffsetDb(mbdtf.bands, -3), 1)
+    expect(mbdtf.preamp).toBe(2)
+  })
+
+  it('bypass stays at 0 dB even when an all-cut preset legitimately runs a positive preamp', async () => {
+    const quiet = makePreset({
+      preamp: 3,
+      bands: [{ id: 'Bass', type: 'highshelf', freq: 20, q: 0.7, gain: -8 }],
+    })
+    const { lc, clients } = await makeHarness({ presets: { mbdtf: quiet } })
+    await lc.engage('mbdtf')
+    await lc.bypass(true)
+    expect(peakOf(clients[0].setConfigs[0].yaml)).toBeLessThanOrEqual(0)
   })
 })
 
@@ -450,7 +518,7 @@ describe('bypass', () => {
     const parsed = YAML.parse(flat.yaml) as {
       filters: Record<string, { type: string; parameters: { gain: number } }>
     }
-    expect(parsed.filters['Preamp'].parameters.gain).toBe(-4)
+    expect(parsed.filters['Preamp'].parameters.gain).toBeCloseTo(loudnessOffsetDb(preset.bands, -4), 6)
   })
 
   it('off → re-applies active preset, bypass=false', async () => {
@@ -514,6 +582,20 @@ describe('disengage', () => {
 
     expect((await readState(dataDir)).engaged).toBe(false)
   })
+
+  it.each([
+    { name: 'lowers a louder real device', capture: 30, real: 80, after: 30 },
+    { name: 'never raises a quieter one', capture: 80, real: 30, after: 30 },
+    { name: 'leaves it alone when the capture volume is unreadable', capture: undefined, real: 80, after: 80 },
+  ])('restore volume: $name', async ({ capture, real, after }) => {
+    const { lc, exec } = await makeHarness()
+    exec.volumes['MacBook Air Speakers'] = real
+    if (capture !== undefined) exec.volumes['BlackHole 2ch'] = capture
+    await lc.engage('mbdtf')
+    await lc.disengage()
+    expect(exec.current).toBe('MacBook Air Speakers')
+    expect(exec.volumes['MacBook Air Speakers']).toBe(after)
+  })
 })
 
 // ── panic ───────────────────────────────────────────────────────────────────────
@@ -565,6 +647,26 @@ describe('watchdog', () => {
     await lc._checkDeviceStillPresent()
     expect((await readState(dataDir)).engaged).toBe(false)
   })
+
+  it('adopted camilladsp dies → disengages on the second dead tick, not the first', async () => {
+    const { lc, exec, clients, dataDir } = await makeHarness({
+      current: 'BlackHole 2ch',
+      seedState: { engaged: true, activePreset: 'mbdtf', lastRealOutput: 'MacBook Air Speakers', bypass: false },
+    })
+    await lc.reconcile()
+
+    clients[0].isConnected = false
+    await lc._checkDeviceStillPresent()
+    clients[0].isConnected = true // a brief drop that reconnects resets the count
+    await lc._checkDeviceStillPresent()
+    clients[0].isConnected = false
+    await lc._checkDeviceStillPresent()
+    expect((await readState(dataDir)).engaged).toBe(true)
+
+    await lc._checkDeviceStillPresent()
+    expect((await readState(dataDir)).engaged).toBe(false)
+    expect(exec.current).toBe('MacBook Air Speakers')
+  })
 })
 
 // ── reconcile ────────────────────────────────────────────────────────────────--
@@ -577,6 +679,16 @@ describe('reconcile', () => {
     await lc.reconcile()
     expect((await readState(dataDir)).engaged).toBe(false)
     expect((await lc.status()).lastEvent).toContain('stale')
+  })
+
+  it('stale engaged state with output still on BlackHole (reboot) → output restored', async () => {
+    const { lc, exec } = await makeHarness({
+      failConnect: true,
+      current: 'BlackHole 2ch',
+      seedState: { engaged: true, activePreset: 'mbdtf', lastRealOutput: 'MacBook Air Speakers', bypass: false },
+    })
+    await lc.reconcile()
+    expect(exec.current).toBe('MacBook Air Speakers')
   })
 
   it('running camilladsp → adopted, stays engaged', async () => {
@@ -691,5 +803,31 @@ describe('output theft', () => {
 
     expect(h.children).toHaveLength(1)
     expect((await readState(h.dataDir)).engaged).toBe(true)
+  })
+})
+
+describe('bypass level match and Auto-EQ', () => {
+  const shelf = [{ id: 'Bass', type: 'lowshelf' as const, freq: 1000, q: 0.7, gain: 6 }]
+  const bypassGain = (yaml: string) => (YAML.parse(yaml) as any).filters.Preamp.parameters.gain as number
+
+  it('bypass gain follows the EQ loudness, not just the preamp', async () => {
+    const preset = makePreset({ preamp: -6.5, bands: shelf })
+    const { lc, clients } = await makeHarness({ presets: { mbdtf: preset } })
+    await lc.engage('mbdtf')
+    await lc.bypass(true)
+    const gain = bypassGain(clients[0]!.setConfigs.at(-1)!.yaml)
+    expect(gain).toBeGreaterThan(-5) // the shelf adds back several dB over the preamp
+    expect(gain).toBeLessThanOrEqual(0)
+  })
+
+  it('keepBypass makes the preset pending without leaving bypass', async () => {
+    const { lc, clients, dataDir } = await makeHarness({
+      presets: { mbdtf: makePreset(), next: makePreset({ slug: 'next', preamp: -6.5, bands: shelf }) },
+    })
+    await lc.engage('mbdtf')
+    await lc.bypass(true)
+    await lc.applyPreset('next', { keepBypass: true })
+    expect(await readState(dataDir)).toMatchObject({ bypass: true, activePreset: 'next' })
+    expect(clients[0]!.setConfigs.at(-1)!.yaml).toContain('Bypass (flat)')
   })
 })

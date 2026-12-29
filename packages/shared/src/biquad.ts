@@ -108,3 +108,10 @@ export function responseDb(
     return sum
   })
 }
+
+/** Broadband level change of an EQ in dB, for level-matched A/B. Log-spaced points weigh every octave alike (pink noise). */
+export function loudnessOffsetDb(bands: Band[], preampDb = 0, sampleRate = 48000): number {
+  // shortcut: unweighted power average, not K-weighted LUFS; use BS.1770 weighting if A/B still sounds uneven.
+  const resp = responseDb(bands, preampDb, logSpacedFreqs(256, 20, 20000), sampleRate)
+  return 10 * Math.log10(resp.reduce((sum, db) => sum + 10 ** (db / 10), 0) / resp.length)
+}

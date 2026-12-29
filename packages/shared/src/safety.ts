@@ -1,10 +1,11 @@
 /**
  * Safety rails: clamping to per-device limits and clip-headroom prediction.
  *
- * POLICY — warnings inform, they don't block. The 16 shipped builtins run
- * combined boosts of ~+5 dB by design (loud "house" style) and are
- * grandfathered: a preset over its clip-headroom produces a WARN plus a
- * suggested preamp trim, never a hard rejection. The only hard 'reject' is
+ * POLICY — warnings inform, they don't block. The 16 shipped builtins are
+ * STORED with combined boosts of ~+5 dB: a preset over its clip-headroom
+ * produces a WARN plus a suggested preamp trim, never a hard rejection. What is
+ * sent to CamillaDSP is always trimmed to 0 dB (lifecycle.ts), whatever is
+ * stored. The only hard 'reject' is
  * when the band boosts ALONE are absurd — i.e. even after trimming the preamp
  * all the way to its profile minimum, the predicted peak is still more than
  * 6 dB above the clip-headroom. (Schema violations are rejected upstream in

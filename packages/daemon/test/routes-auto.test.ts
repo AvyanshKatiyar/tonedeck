@@ -35,3 +35,13 @@ describe('auto routes', () => {
     expect(r.statusCode).toBe(422)
   })
 })
+
+describe('POST /api/auto/now', () => {
+  it('reports what happened', async () => {
+    const app = Fastify()
+    const dj = { ...fakeDj(), async tickNow() { return { action: 'applied', preset: 'ye' } } }
+    await app.register(autoPlugin, { autodj: dj as any, persist: async () => {} })
+    const r = await app.inject({ method: 'POST', url: '/api/auto/now' })
+    expect(r.json()).toEqual({ mode: 'off', following: false, action: 'applied', preset: 'ye' })
+  })
+})

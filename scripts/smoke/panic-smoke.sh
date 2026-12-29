@@ -2,12 +2,14 @@
 # panic-smoke.sh — unit-test tonedeck-panic WITHOUT touching real audio.
 #
 # Uses a temp dir as TONEDECK_DATA_DIR with a fake state.json, and a shim
-# directory containing fake SwitchAudioSource, pkill, pgrep, and curl binaries.
+# directory containing fake SwitchAudioSource, osascript, pkill, pgrep, and curl
+# binaries.
 # Real audio devices, camilladsp, and the daemon are never touched.
 #
 # Test cases:
 #   1. lastRealOutput device present in -a list → switch to it directly.
 #   2. lastRealOutput NOT in list → fallback to first non-BlackHole line.
+#   3. Output on BlackHole → its lower volume is carried to the real device.
 #
 # Exits 0 on full PASS, 1 on any failure.
 #
@@ -101,6 +103,17 @@ echo "pgrep $*" >> "${SHIM_LOG}"
 exit 1
 SHIM
 chmod +x "${SHIM_DIR}/pgrep"
+
+# fake osascript: volume of the current fake device (30 on BlackHole, 80 elsewhere)
+cat > "${SHIM_DIR}/osascript" <<'SHIM'
+#!/bin/zsh
+echo "osascript $*" >> "${SHIM_LOG}"
+case "$*" in
+  *"set volume"*) ;;
+  *) [[ "$(SwitchAudioSource -c)" == BlackHole* ]] && echo 30 || echo 80 ;;
+esac
+SHIM
+chmod +x "${SHIM_DIR}/osascript"
 
 # ── Test case 1: device IS in the -a list ─────────────────────────────────────
 print "\n--- Test 1: lastRealOutput device present in -a list ---"
@@ -197,6 +210,27 @@ TONEDECK_DATA_DIR="${DATA_DIR}" TONEDECK_PORT=5055 \
   PATH="${SHIM_DIR}:/usr/bin:/bin" \
   zsh "${PANIC_SCRIPT}" >/dev/null 2>&1 || PANIC_EXIT2=$?
 assert_eq "exit code 0 (case2)" "0" "${PANIC_EXIT2}"
+
+# ── Test case 3: output on BlackHole → lower volume carried over ──────────────
+print "\n--- Test 3: capture volume carried to the restored device ---"
+
+cat > "${SHIM_DIR}/SwitchAudioSource" <<'SHIM'
+#!/bin/zsh
+echo "SwitchAudioSource $*" >> "${SHIM_LOG}"
+case "$1" in
+  -a) print "BlackHole 2ch\nMacBook Air Speakers" ;;
+  -c) cat "${SHIM_LOG}.current" 2>/dev/null || echo "BlackHole 2ch" ;;
+  -s) echo "$2" > "${SHIM_LOG}.current" ;;
+esac
+SHIM
+
+> "${SHIM_LOG}"
+
+TONEDECK_DATA_DIR="${DATA_DIR}" TONEDECK_PORT=5055 \
+  PATH="${SHIM_DIR}:/usr/bin:/bin" \
+  zsh "${PANIC_SCRIPT}" >/dev/null 2>&1 || true
+
+assert_log_contains "volume lowered to BlackHole's 30" "set volume output volume 30" "${SHIM_LOG}"
 
 # ── Cleanup ────────────────────────────────────────────────────────────────────
 rm -rf "${SHIM_DIR}" "${DATA_DIR}"

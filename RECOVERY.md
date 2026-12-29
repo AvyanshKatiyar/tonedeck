@@ -74,7 +74,7 @@ tonedeck-panic        # kills any DSP remnant, restores real output
 tonedeck on mbdtf     # or whichever preset you want to re-engage
 ```
 
-The daemon's `reconcile()` on next boot also auto-clears stale engaged state.
+This also clears itself in two cases: when the daemon next starts (e.g. after a reboot), `reconcile()` clears the stale engaged state and restores the real output; and while the daemon is running, its watchdog does the same within about 6 seconds of CamillaDSP dying.
 
 ---
 
